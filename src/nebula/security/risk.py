@@ -41,24 +41,32 @@ DANGEROUS_NATIVE_EXECUTABLES = frozenset(
         "killall",
         "logoff",
         "mkfs",
+        "nft",
+        "parted",
         "pkill",
         "poweroff",
         "rd",
         "reboot",
         "rm",
         "rmdir",
+        "sfdisk",
+        "sgdisk",
         "shred",
         "shutdown",
+        "sudo",
+        "su",
         "taskkill",
         "tskill",
         "ufw",
         "unlink",
+        "wipefs",
     }
 )
 
 MODERATE_NATIVE_EXECUTABLES = frozenset(
     {
         "attrib",
+        "chgrp",
         "chmod",
         "chown",
         "compact",
@@ -74,7 +82,9 @@ MODERATE_NATIVE_EXECUTABLES = frozenset(
         "ren",
         "rename",
         "robocopy",
+        "rsync",
         "touch",
+        "truncate",
         "xcopy",
     }
 )
@@ -87,28 +97,63 @@ VERSION_QUERY_ARGUMENTS = frozenset({("--version",), ("-v",)})
 
 SAFE_NATIVE_EXECUTABLES = frozenset(
     {
+        "cat",
+        "cmp",
         "comp",
+        "dmesg",
+        "df",
+        "diff",
+        "dig",
         "driverquery",
+        "du",
         "fc",
+        "file",
         "findstr",
+        "free",
         "getmac",
         "gpresult",
+        "grep",
+        "head",
+        "host",
         "hostname",
+        "id",
+        "jq",
+        "lsof",
+        "ls",
+        "lsblk",
+        "mtr",
         "netstat",
         "nslookup",
         "pathping",
         "ping",
+        "pwd",
         "qwinsta",
+        "sensors",
+        "sort",
+        "ss",
+        "stat",
         "systeminfo",
+        "tail",
         "tasklist",
+        "tr",
+        "tracepath",
+        "traceroute",
         "tracert",
         "tree",
+        "uname",
+        "uniq",
+        "uptime",
+        "w",
+        "wc",
         "where",
+        "who",
         "whoami",
+        "whois",
+        "yq",
     }
 )
 _SAFE_IPCONFIG_ARGUMENTS = frozenset({"/all", "/displaydns", "/?"})
-_SAFE_ARP_ARGUMENTS = frozenset({"-a", "-g", "-v", "/?"})
+_SAFE_ARP_ARGUMENTS = frozenset({"-a", "-e", "-g", "-n", "-v", "/?"})
 _SAFE_SC_SUBCOMMANDS = frozenset({"query", "queryex", "/?"})
 _SAFE_GIT_SUBCOMMANDS = frozenset(
     {
@@ -141,13 +186,26 @@ _SAFE_KUBECTL_SUBCOMMANDS = frozenset(
     }
 )
 _SAFE_PACKAGE_QUERY_SUBCOMMANDS = {
+    "apk": frozenset({"info", "list", "search"}),
+    "apt": frozenset({"list", "policy", "search", "show"}),
+    "apt-get": frozenset({"check", "source"}),
     "choco": frozenset({"info", "list", "outdated", "search"}),
+    "dnf": frozenset({"check-update", "info", "list", "repolist", "search"}),
+    "dpkg": frozenset({"-l", "-s", "--get-selections"}),
+    "flatpak": frozenset({"info", "list", "search"}),
+    "pacman": frozenset({"-q", "-qe", "-qi", "-ql", "-qs", "-ss"}),
+    "rpm": frozenset({"-q", "-qa", "-qc", "-qd", "-qf", "-qi", "-ql"}),
+    "snap": frozenset({"find", "info", "list", "version"}),
     "scoop": frozenset({"info", "list", "outdated", "search", "status"}),
     "winget": frozenset({"list", "search", "show"}),
+    "yum": frozenset({"check-update", "info", "list", "repolist", "search"}),
 }
 _SAFE_NPM_QUERY_SUBCOMMANDS = frozenset({"explain", "list", "ls", "outdated", "show", "view"})
 _SAFE_VERSION_PREFIXES = {
     "adb": frozenset({"version", "--version"}),
+    "apk": frozenset({"--version"}),
+    "apt": frozenset({"--version"}),
+    "apt-get": frozenset({"--version"}),
     "cargo": frozenset({"--version"}),
     "choco": frozenset({"--version"}),
     "cmake": frozenset({"--version"}),
@@ -157,17 +215,34 @@ _SAFE_VERSION_PREFIXES = {
     "ffmpeg": frozenset({"-version", "--version"}),
     "gh": frozenset({"--version"}),
     "go": frozenset({"version"}),
+    "g++": frozenset({"--version"}),
+    "gcc": frozenset({"--version"}),
+    "gem": frozenset({"--version"}),
+    "helm": frozenset({"version", "--version"}),
     "java": frozenset({"-version", "--version"}),
     "javac": frozenset({"-version", "--version"}),
     "kubectl": frozenset({"version"}),
+    "journalctl": frozenset({"--version"}),
+    "clang": frozenset({"--version"}),
+    "dnf": frozenset({"--version"}),
+    "flatpak": frozenset({"--version"}),
     "make": frozenset({"--version"}),
     "mysql": frozenset({"--version"}),
+    "pacman": frozenset({"--version"}),
     "pnpm": frozenset({"--version"}),
+    "podman": frozenset({"version", "--version"}),
     "psql": frozenset({"--version"}),
     "rustc": frozenset({"--version"}),
     "scoop": frozenset({"--version"}),
+    "rpm": frozenset({"--version"}),
+    "ruby": frozenset({"-v", "--version"}),
+    "snap": frozenset({"--version"}),
     "sqlite3": frozenset({"-version", "--version"}),
+    "systemctl": frozenset({"--version"}),
+    "terraform": frozenset({"version", "--version"}),
+    "timedatectl": frozenset({"--version"}),
     "yarn": frozenset({"--version"}),
+    "yum": frozenset({"--version"}),
 }
 _CHKDSK_MUTATING_ARGUMENTS = frozenset({"/b", "/f", "/offlinescanandfix", "/r", "/spotfix", "/x"})
 _DANGEROUS_VSSADMIN_SUBCOMMANDS = frozenset({"delete", "resize"})
@@ -222,6 +297,138 @@ def classify_native_command(executable: str, arguments: Sequence[str]) -> Native
             return NativeRiskAssessment(RiskLevel.SAFE, "Read-only shadow copy query")
         if lowered_args[:1] and lowered_args[0] in _DANGEROUS_VSSADMIN_SUBCOMMANDS:
             return NativeRiskAssessment(RiskLevel.DANGEROUS, "Shadow copy modification")
+
+    if base == "find":
+        if any(
+            argument
+            in {
+                "-delete",
+                "-exec",
+                "-execdir",
+                "-fls",
+                "-fprint",
+                "-fprint0",
+                "-fprintf",
+                "-ok",
+                "-okdir",
+            }
+            for argument in lowered_args
+        ):
+            return NativeRiskAssessment(RiskLevel.DANGEROUS, "find delete/exec action")
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only file search")
+
+    if base == "journalctl":
+        if any(
+            argument.startswith("--vacuum")
+            or argument in {"--flush", "--rotate", "--relinquish-var"}
+            for argument in lowered_args
+        ):
+            return NativeRiskAssessment(RiskLevel.DANGEROUS, "journal cleanup")
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only journal query")
+
+    if base == "systemctl":
+        command = next((arg for arg in lowered_args if not arg.startswith("-")), None)
+        if command in {
+            "halt",
+            "hibernate",
+            "kexec",
+            "poweroff",
+            "reboot",
+            "soft-reboot",
+            "suspend",
+        }:
+            return NativeRiskAssessment(RiskLevel.DANGEROUS, "system power state change")
+        if command in {
+            "cat",
+            "is-active",
+            "is-enabled",
+            "is-failed",
+            "list-sockets",
+            "list-timers",
+            "list-unit-files",
+            "list-units",
+            "show",
+            "status",
+        }:
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only systemd query")
+
+    if base == "crontab":
+        if "-r" in lowered_args or "--remove" in lowered_args:
+            return NativeRiskAssessment(RiskLevel.DANGEROUS, "crontab removal")
+        if "-l" in lowered_args or "--list" in lowered_args:
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only crontab listing")
+
+    if base == "date":
+        if any(arg in {"-s", "--set"} for arg in lowered_args):
+            return NativeRiskAssessment(RiskLevel.DANGEROUS, "System clock modification")
+        if not lowered_args or all(
+            arg
+            in {
+                "-d",
+                "-i",
+                "-r",
+                "-u",
+                "-R",
+                "--date",
+                "--iso-8601",
+                "--rfc-3339",
+                "--utc",
+                "--version",
+                "--help",
+            }
+            or arg.startswith("+")
+            for arg in lowered_args
+        ):
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only date display")
+
+    if base == "hostnamectl":
+        command = next((arg for arg in lowered_args if not arg.startswith("-")), None)
+        if command is None or command in {"show", "status"}:
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only hostname query")
+
+    if base == "timedatectl":
+        command = next((arg for arg in lowered_args if not arg.startswith("-")), None)
+        if command is None or command in {"list-timezones", "show", "status"}:
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only time configuration query")
+
+    if base == "ip":
+        if "exec" in lowered_args:
+            return NativeRiskAssessment(RiskLevel.UNKNOWN, "ip exec runs another command")
+        if not any(
+            argument
+            in {
+                "add",
+                "append",
+                "change",
+                "del",
+                "delete",
+                "flush",
+                "prepend",
+                "replace",
+                "restore",
+                "save",
+                "set",
+            }
+            for argument in lowered_args
+        ):
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only network configuration query")
+
+    if base == "ifconfig":
+        if (
+            not lowered_args
+            or lowered_args[0] in {"-a", "-s", "-v"}
+            or (len(lowered_args) == 1 and not lowered_args[0].startswith("-"))
+        ):
+            return NativeRiskAssessment(RiskLevel.SAFE, "Read-only interface query")
+
+    if base == "route" and all(
+        argument in {"-C", "-e", "-ee", "-F", "-n", "-v", "-V", "--help", "--numeric", "--verbose"}
+        for argument in lowered_args
+    ):
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only route table query")
+
+    if base == "rsync" and any(arg.startswith("--delete") for arg in lowered_args):
+        return NativeRiskAssessment(RiskLevel.DANGEROUS, "rsync with deletion")
 
     if base in VERSION_QUERY_EXECUTABLES and lowered_args in VERSION_QUERY_ARGUMENTS:
         return NativeRiskAssessment(RiskLevel.SAFE, "Version query")

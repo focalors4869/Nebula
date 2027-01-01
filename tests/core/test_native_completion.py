@@ -2,7 +2,7 @@ from prompt_toolkit.completion import CompleteEvent
 from prompt_toolkit.document import Document
 
 from nebula.core.completion import CompletionEngine
-from nebula.core.native_commands import windows_native_catalog
+from nebula.core.native_commands import linux_native_catalog, windows_native_catalog
 from nebula.core.registry import CommandRegistry
 from nebula.interfaces.interactive import NebulaCompleter
 
@@ -35,9 +35,12 @@ def test_ambiguous_native_root_prefix_lists_candidates():
 
     assert texts(results) == (
         "nbtstat",
+        "nc",
         "net",
         "netsh",
         "netstat",
+        "nikto",
+        "nmap",
         "node",
         "notepad",
         "npm",
@@ -90,3 +93,25 @@ def test_nebula_completer_fills_only_unique_native_candidate():
     assert ambiguous == []
     assert [completion.text for completion in contextual] == ["/all"]
     assert [completion.start_position for completion in contextual] == [-2]
+
+
+def test_linux_native_contextual_completion_is_case_sensitive():
+    engine = CompletionEngine(
+        CommandRegistry(),
+        native_catalog=linux_native_catalog(),
+    )
+
+    results = engine.get_completions("systemctl stat", len("systemctl stat"))
+    exact_case = engine.get_completions("ping -C", len("ping -C"))
+
+    assert texts(results) == ("status",)
+    assert exact_case == ()
+
+
+def test_exact_only_native_commands_do_not_break_shortcuts():
+    engine = make_completion_engine()
+
+    assert texts(engine.get_completions("pi", 2)) == ("ping",)
+    assert texts(engine.get_completions("ip", 2)) == ("ipconfig",)
+    assert texts(engine.get_completions("pip", 3)) == ("pip",)
+    assert texts(engine.get_completions("iperf3", 6)) == ("iperf3",)

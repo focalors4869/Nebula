@@ -289,6 +289,7 @@ class CompletionEngine:
                 CompletionCandidate(spec.name, description=spec.description)
                 for spec in self._native_catalog.commands
                 if spec.name.casefold().startswith(lookup)
+                and (spec.prefix_match or spec.name.casefold() == lookup)
             )
         expanded, alias_cycle = self._expand_alias_tokens(tokens_before)
         if alias_cycle or expanded is None:
@@ -311,11 +312,16 @@ class CompletionEngine:
         spec = self._native_catalog.get_spec(spec_name)
         if spec is None or not spec.keywords:
             return None
-        matches = (
-            tuple(keyword for keyword in spec.keywords if keyword.casefold().startswith(lookup))
-            if current_word
-            else spec.keywords
-        )
+        if not current_word:
+            matches = spec.keywords
+        elif spec.case_sensitive_keywords:
+            matches = tuple(
+                keyword for keyword in spec.keywords if keyword.startswith(current_word)
+            )
+        else:
+            matches = tuple(
+                keyword for keyword in spec.keywords if keyword.casefold().startswith(lookup)
+            )
         if matches:
             return tuple(
                 CompletionCandidate(

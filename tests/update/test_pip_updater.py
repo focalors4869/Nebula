@@ -900,7 +900,10 @@ def test_real_pip_venv_update_integration(tmp_path):
     wheel_010 = build_wheel(tmp_path / "wheels", version="0.1.0")
     wheel_020 = build_wheel(tmp_path / "wheels", version="0.2.0")
     venv_dir = tmp_path / "venv"
-    venv.EnvBuilder(with_pip=True, clear=True).create(venv_dir)
+    try:
+        venv.EnvBuilder(with_pip=True, clear=True).create(venv_dir)
+    except SystemExit:
+        pytest.skip("python3-venv/ensurepip is not available in this environment")
     python_executable = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     assert python_executable.is_file()
     clean_env = build_sanitized_pip_environment()

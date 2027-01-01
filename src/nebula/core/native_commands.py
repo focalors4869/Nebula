@@ -8,11 +8,25 @@ resolved command. Unknown or non-keyword tokens are preserved as arguments.
 
 from __future__ import annotations
 
+import os
+import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
 from nebula.core.native_catalog_data import WINDOWS_NATIVE_SPEC_DATA
+from nebula.core.native_catalog_linux_data import (
+    LINUX_NATIVE_SPEC_DATA,
+    LINUX_SHARED_COMMAND_NAMES,
+)
+from nebula.core.native_catalog_shared_data import (
+    SHARED_EXACT_ONLY_NAMES,
+    SHARED_NATIVE_SPEC_DATA,
+)
 from nebula.utils.platform import OperatingSystem, detect_operating_system
+
+_ORIGINAL_WHICH = shutil.which
+_WHICH_CACHE: dict[tuple[str, str, str], str | None] = {}
 
 
 class NativeResolutionKind(StrEnum):
@@ -30,6 +44,8 @@ class NativeCommandSpec:
     name: str
     keywords: tuple[str, ...] = ()
     description: str = ""
+    case_sensitive_keywords: bool = False
+    prefix_match: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -44,10 +60,10 @@ class NativeCommandSpec:
                 or any(character.isspace() or character == "\x00" for character in keyword)
             ):
                 raise ValueError("Native command keywords must be non-empty tokens.")
-            lowered = keyword.casefold()
-            if lowered in seen:
+            key = keyword if self.case_sensitive_keywords else keyword.casefold()
+            if key in seen:
                 raise ValueError(f"Duplicate native keyword: {keyword!r}")
-            seen.add(lowered)
+            seen.add(key)
 
 
 @dataclass(frozen=True)
@@ -66,16 +82,27 @@ class _MatchResult:
     candidates: tuple[str, ...] = ()
 
 
-def _match_token(token: str, candidates: tuple[str, ...]) -> _MatchResult:
+def _match_token(
+    token: str,
+    candidates: tuple[str, ...],
+    *,
+    case_sensitive: bool = False,
+) -> _MatchResult:
     if not token:
         return _MatchResult(NativeResolutionKind.NONE)
-    lowered = token.casefold()
-    for candidate in candidates:
-        if candidate.casefold() == lowered:
-            return _MatchResult(NativeResolutionKind.RESOLVED, candidate)
-    matches = tuple(
-        candidate for candidate in candidates if candidate.casefold().startswith(lowered)
-    )
+    if case_sensitive:
+        for candidate in candidates:
+            if candidate == token:
+                return _MatchResult(NativeResolutionKind.RESOLVED, candidate)
+        matches = tuple(candidate for candidate in candidates if candidate.startswith(token))
+    else:
+        lowered = token.casefold()
+        for candidate in candidates:
+            if candidate.casefold() == lowered:
+                return _MatchResult(NativeResolutionKind.RESOLVED, candidate)
+        matches = tuple(
+            candidate for candidate in candidates if candidate.casefold().startswith(lowered)
+        )
     if not matches:
         return _MatchResult(NativeResolutionKind.NONE)
     if len(matches) == 1:
@@ -115,8 +142,14 @@ class NativeCommandCatalog:
         if not original:
             return NativeResolution(NativeResolutionKind.NONE, original)
 
-        command_names = tuple(command.name for command in self._commands)
-        first_match = _match_token(original[0], command_names)
+        exact_spec = self.get_spec(original[0])
+        if exact_spec is not None:
+            first_match = _MatchResult(NativeResolutionKind.RESOLVED, exact_spec.name)
+        else:
+            command_names = tuple(
+                command.name for command in self._commands if command.prefix_match
+            )
+            first_match = _match_token(original[0], command_names)
         if first_match.kind is NativeResolutionKind.NONE:
             return NativeResolution(NativeResolutionKind.NONE, original)
         if first_match.kind is NativeResolutionKind.AMBIGUOUS:
@@ -126,14 +159,15 @@ class NativeCommandCatalog:
                 first_match.candidates,
             )
         assert first_match.canonical is not None
-        spec = next(
-            command
-            for command in self._commands
-            if command.name.casefold() == first_match.canonical.casefold()
-        )
+        spec = self.get_spec(first_match.canonical)
+        assert spec is not None
         resolved = [spec.name]
         for token in original[1:]:
-            keyword_match = _match_token(token, spec.keywords)
+            keyword_match = _match_token(
+                token,
+                spec.keywords,
+                case_sensitive=spec.case_sensitive_keywords,
+            )
             if keyword_match.kind is NativeResolutionKind.RESOLVED:
                 assert keyword_match.canonical is not None
                 resolved.append(keyword_match.canonical)
@@ -151,24 +185,88 @@ class NativeCommandCatalog:
         )
 
 
+def _append_shared_specs(specs: list[NativeCommandSpec]) -> None:
+    existing = {spec.name.casefold() for spec in specs}
+    for name, keywords, description in SHARED_NATIVE_SPEC_DATA:
+        if name.casefold() in existing:
+            continue
+        specs.append(
+            NativeCommandSpec(
+                name,
+                keywords,
+                description,
+                case_sensitive_keywords=True,
+                prefix_match=name.casefold() not in SHARED_EXACT_ONLY_NAMES,
+            )
+        )
+        existing.add(name.casefold())
+
+
 def windows_native_catalog() -> NativeCommandCatalog:
-    """Return native commands and known options for Windows."""
+    """Return the complete native catalog definitions for Windows."""
     specs = [
         NativeCommandSpec(name, keywords, description)
         for name, keywords, description in WINDOWS_NATIVE_SPEC_DATA
     ]
+    _append_shared_specs(specs)
     specs.sort(key=lambda spec: spec.name.casefold())
     return NativeCommandCatalog(tuple(specs))
+
+
+def linux_native_catalog() -> NativeCommandCatalog:
+    """Return the complete native catalog definitions for Linux."""
+    shared_specs = {
+        name: (keywords, description)
+        for name, keywords, description in WINDOWS_NATIVE_SPEC_DATA
+        if name in LINUX_SHARED_COMMAND_NAMES
+    }
+    specs = [
+        NativeCommandSpec(name, keywords, description, case_sensitive_keywords=True)
+        for name, (keywords, description) in shared_specs.items()
+    ]
+    specs.extend(
+        NativeCommandSpec(name, keywords, description, case_sensitive_keywords=True)
+        for name, keywords, description in LINUX_NATIVE_SPEC_DATA
+    )
+    _append_shared_specs(specs)
+    specs.sort(key=lambda spec: spec.name.casefold())
+    return NativeCommandCatalog(tuple(specs))
+
+
+def _cached_which(name: str) -> str | None:
+    path_value = os.environ.get("PATH", "")
+    pathext = os.environ.get("PATHEXT", "") if os.name == "nt" else ""
+    key = (name, path_value, pathext)
+    if key not in _WHICH_CACHE:
+        _WHICH_CACHE[key] = shutil.which(name)
+    return _WHICH_CACHE[key]
+
+
+def available_native_catalog(
+    catalog: NativeCommandCatalog,
+    *,
+    finder: Callable[[str], str | None] | None = None,
+) -> NativeCommandCatalog:
+    """Return only catalog entries whose executable is available on PATH."""
+    if finder is not None:
+        locate = finder
+    elif shutil.which is not _ORIGINAL_WHICH:
+        locate = shutil.which
+    else:
+        locate = _cached_which
+    return NativeCommandCatalog(
+        tuple(spec for spec in catalog.commands if locate(spec.name) is not None)
+    )
 
 
 def native_catalog_for_platform(
     platform: OperatingSystem | None = None,
 ) -> NativeCommandCatalog:
-    """Return the native command catalog for a platform.
+    """Return the available native command catalog for a platform.
 
-    Windows is implemented first; other platforms currently use an empty
-    catalog so their native commands remain exact pass-through until their
-    catalogs are added.
+    Returns only commands whose executable is present on PATH so help,
+    completion, and resolution do not advertise unavailable tools. Windows and
+    Linux catalogs are implemented; macOS currently uses an empty catalog.
     """
     if platform is None:
         try:
@@ -176,15 +274,21 @@ def native_catalog_for_platform(
         except RuntimeError:
             return NativeCommandCatalog(())
     if platform is OperatingSystem.WINDOWS:
-        return windows_native_catalog()
-    return NativeCommandCatalog(())
+        full = windows_native_catalog()
+    elif platform is OperatingSystem.LINUX:
+        full = linux_native_catalog()
+    else:
+        return NativeCommandCatalog(())
+    return available_native_catalog(full)
 
 
 __all__ = [
     "NativeCommandCatalog",
+    "available_native_catalog",
     "NativeCommandSpec",
     "NativeResolution",
     "NativeResolutionKind",
+    "linux_native_catalog",
     "native_catalog_for_platform",
     "windows_native_catalog",
 ]

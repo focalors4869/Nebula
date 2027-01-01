@@ -29,6 +29,13 @@ def test_risk_level_values():
         ("robocopy", ("src", "dst", "/mir")),
         ("chkdsk", ("C:", "/f")),
         ("vssadmin", ("delete", "shadows")),
+        ("find", (".", "-delete")),
+        ("find", (".", "-exec", "rm", "{}", ";")),
+        ("systemctl", ("reboot",)),
+        ("crontab", ("-r",)),
+        ("rsync", ("-a", "--delete", "src", "dst")),
+        ("sudo", ("ls",)),
+        ("wipefs", ("-a", "/dev/sda")),
     ],
 )
 def test_dangerous_native_commands_are_classified_dangerous(executable, arguments):
@@ -53,6 +60,19 @@ def test_dangerous_native_commands_are_classified_dangerous(executable, argument
         ("go", ("version",)),
         ("tree", ("/f",)),
         ("vssadmin", ("list", "shadows")),
+        ("ls", ("-l",)),
+        ("grep", ("-i", "pattern", "file")),
+        ("find", (".", "-name", "*.py")),
+        ("systemctl", ("status", "ssh")),
+        ("ip", ("addr",)),
+        ("apt", ("list",)),
+        ("journalctl", ("-u", "ssh")),
+        ("crontab", ("-l",)),
+        ("jq", (".",)),
+        ("yq", (".",)),
+        ("lsof", ("-i",)),
+        ("mtr", ("-r", "127.0.0.1")),
+        ("sensors", ()),
     ],
 )
 def test_safe_native_commands_are_classified_safe(executable, arguments):
@@ -71,6 +91,9 @@ def test_safe_native_commands_are_classified_safe(executable, arguments):
         ("xcopy", ("a", "b")),
         ("robocopy", ("a", "b")),
         ("attrib", ("+r", "file.txt")),
+        ("chgrp", ("staff", "file.txt")),
+        ("truncate", ("-s", "0", "file.txt")),
+        ("rsync", ("-a", "src", "dst")),
     ],
 )
 def test_moderate_native_commands_are_classified_moderate(executable, arguments):
@@ -86,6 +109,8 @@ def test_moderate_native_commands_are_classified_moderate(executable, arguments)
         ("git", ("clone", "https://example.invalid/repo")),
         ("npm", ("install",)),
         ("docker", ("run", "alpine")),
+        ("ip", ("addr", "add", "192.0.2.1/24", "dev", "eth0")),
+        ("systemctl", ("stop", "ssh")),
         ("unknown-tool", ()),
     ],
 )

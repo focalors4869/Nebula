@@ -47,6 +47,8 @@ CLI / Interactive Shell
 | `src/nebula/core/resolver.py` | Resolve command paths, ambiguity, unknown/incomplete commands, and negation support. |
 | `src/nebula/core/native_commands.py` | Platform-aware native command catalog and context-sensitive Cisco-style token abbreviation (Windows catalog implemented first). |
 | `src/nebula/core/native_catalog_data.py` | Static Windows native catalog data covering 100 networking, administration, file, and development commands. |
+| `src/nebula/core/native_catalog_linux_data.py` | Static Linux native catalog data with case-sensitive option keywords and shared cross-platform developer commands. |
+| `src/nebula/core/native_catalog_shared_data.py` | Shared cross-platform tool definitions (containers, security, databases, cloud, monitoring) merged into Windows and Linux catalogs and filtered by PATH availability at runtime. |
 | `src/nebula/security/risk.py` | Command risk metadata and native risk classification rules. |
 
 ### Implemented in Phase 3
@@ -279,8 +281,10 @@ implemented first with 100 commands across networking, Windows administration,
 files/archives, and development/DevOps (for example `ipconfig`, `ping`,
 `systeminfo`, `tasklist`, `netstat`, `tracert`, `route`, `arp`, `nslookup`,
 `findstr`, `sc`, `git`, `docker`, `kubectl`, `npm`, `python`, `winget`, and
-`robocopy`); Linux/macOS catalogs are not populated yet and retain exact native
-pass-through.
+`robocopy`). Linux has a 130-command catalog covering files/text,
+system/process, networking, package managers, and development tools, with
+case-sensitive option matching for POSIX semantics. The macOS catalog is not
+populated yet and retains exact native pass-through.
 
 The previous category wrapper modules (`network`, `system`, `file`,
 `process`, `security`, `developer`, `custom`, `config`) are no longer

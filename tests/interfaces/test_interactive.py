@@ -6,7 +6,11 @@ from prompt_toolkit.history import InMemoryHistory
 
 from nebula.commands.builtin.context import SessionControl
 from nebula.core.completion import CompletionEngine
-from nebula.core.native_commands import windows_native_catalog
+from nebula.core.native_commands import (
+    available_native_catalog,
+    linux_native_catalog,
+    windows_native_catalog,
+)
 from nebula.core.registry import CommandMetadata, CommandRegistry
 from nebula.interfaces.interactive import (
     CONTINUATION_PROMPT,
@@ -205,6 +209,23 @@ def test_question_mark_shows_ambiguous_candidates():
     assert "  shell" in stdout
 
 
+def test_general_help_only_lists_available_native_commands():
+    available = available_native_catalog(
+        windows_native_catalog(),
+        finder=lambda name: "/fake" if name in {"ping", "git"} else None,
+    )
+
+    _, stdout, stderr, _ = run_shell(
+        lines=["?", "exit"],
+        native_catalog=available,
+    )
+
+    assert stderr == ""
+    assert "  ping" in stdout
+    assert "  git" in stdout
+    assert "  ipconfig" not in stdout
+
+
 def test_native_question_mark_shows_resolved_command_and_next_tokens():
     _, stdout, stderr, _ = run_shell(
         lines=["ip ?", "exit"],
@@ -239,6 +260,18 @@ def test_native_question_mark_rejects_negation():
     )
 
     assert "Negation is not supported" in stdout
+
+
+def test_linux_native_question_mark_resolves_contextual_prefix():
+    _, stdout, stderr, _ = run_shell(
+        lines=["ip a ?", "exit"],
+        native_catalog=linux_native_catalog(),
+    )
+
+    assert stderr == ""
+    assert "ip addr" in stdout
+    assert "Available next tokens:" in stdout
+    assert "  route" in stdout
 
 
 def test_question_mark_prefills_original_prefix_for_next_prompt(monkeypatch):

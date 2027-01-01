@@ -163,8 +163,11 @@ Status: **implemented (current command surface)**.
   original OS command names; later tokens match known options/subcommands of
   that command only; exact match has priority over unique prefix; values and
   unknown option tokens are preserved; ambiguous command/option prefixes stop
-  execution and list candidates. Windows catalog is implemented first;
-  Linux/macOS remain exact pass-through until their catalogs are added.
+  execution and list candidates. Windows (160 command definitions) and Linux
+  (181 definitions, with case-sensitive option matching) catalogs are
+  implemented; the runtime catalog is filtered to executables actually present
+  on PATH so unavailable commands are not shown or abbreviated. macOS remains
+  exact pass-through until its catalog is added.
 - Read-only known native queries (for example `ping`, `systeminfo`,
   `tasklist`, `netstat`, `hostname`, `whoami`, `where`, `findstr`, `nslookup`,
   `tracert`, `tree`, `fc`, `comp`, `driverquery`, `getmac`, `pathping`,

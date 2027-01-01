@@ -150,7 +150,7 @@ nebula enable
 
 Nebula ใช้คำสั่งต้นฉบับของระบบปฏิบัติการเป็นหลัก เช่น `ipconfig`, `ping`, `mkdir` พร้อมย่อคำสั่งแบบ Cisco IOS ทีละ token และมี framework commands สำหรับใช้งานใน shell
 
-Windows native catalog มี **100 คำสั่ง** ครอบคลุม network, system administration, files, development และ DevOps
+Windows native catalog มี **160 คำนิยามคำสั่ง** และ Linux native catalog มี **181 คำนิยามคำสั่ง** ครอบคลุม network, system administration, files, development, DevOps, security, database และ cloud — ตอนรันระบบจะแสดงเฉพาะคำสั่งที่มี executable อยู่จริงในเครื่อง (PATH) เช่น `mysql` จะขึ้นเมื่อติดตั้ง MySQL แล้วเท่านั้น
 
 ### เริ่มใช้งาน
 
@@ -192,11 +192,9 @@ mkdir test      → mkd test
 | Framework / Shell | `mkdir`, `cd`, `export`, `set`, `help`, `exit`, `alias` |
 | Shell Session | `nebula enable`, `no nebula enable` |
 | Update | `update` (`nebula update` จาก native CLI) |
-| Network & remote | `arp`, `curl`, `ftp`, `getmac`, `hostname`, `ipconfig`, `nbtstat`, `net`, `netsh`, `netstat`, `nslookup`, `pathping`, `ping`, `route`, `scp`, `sftp`, `ssh`, `telnet`, `tracert` |
-| Windows admin | `bcdedit`, `bitsadmin`, `certutil`, `chcp`, `chkdsk`, `choco`, `cipher`, `cmd`, `comp`, `compact`, `dism`, `driverquery`, `expand`, `extrac32`, `fc`, `findstr`, `format`, `fsutil`, `gpresult`, `gpupdate`, `icacls`, `logoff`, `mountvol`, `msiexec`, `mstsc`, `notepad`, `openfiles`, `powercfg`, `powershell`, `pwsh`, `qwinsta`, `reg`, `sc`, `schtasks`, `scoop`, `setx`, `sfc`, `shutdown`, `systeminfo`, `takeown`, `taskkill`, `tasklist`, `tree`, `vssadmin`, `where`, `whoami`, `winget`, `winsat`, `wmic` |
-| Files & archives | `7z`, `attrib`, `explorer`, `robocopy`, `tar`, `xcopy` |
-| Dev & DevOps | `adb`, `cargo`, `cmake`, `code`, `docker`, `dotnet`, `ffmpeg`, `gh`, `git`, `go`, `java`, `javac`, `kubectl`, `make`, `mysql`, `node`, `npm`, `npx`, `pnpm`, `psql`, `py`, `python`, `python3`, `rustc`, `sqlite3`, `yarn` |
-| Native pass-through | executable อื่น ๆ ที่มีอยู่ในระบบนอก catalog เช่น `gcc` หรือเครื่องมือเฉพาะทางอื่น ๆ |
+| Native commands (Windows) | 160 คำนิยาม: network, system admin, files/archives, dev/DevOps, security, database, cloud — แสดงเฉพาะที่ติดตั้งจริง — ดูรายการเต็มใน [Command Reference](docs/command-reference.md) |
+| Native commands (Linux) | 181 คำนิยาม: files/text, system/process, network/remote, package managers, dev/DevOps, security, database, cloud — แสดงเฉพาะที่ติดตั้งจริง — ดูรายการเต็มใน [Command Reference](docs/command-reference.md) |
+| Native pass-through | executable อื่น ๆ ที่มีอยู่ในระบบนอก catalog |
 
 ### ความปลอดภัย
 
@@ -211,7 +209,7 @@ mkdir test      → mkd test
 
 Nebula focuses on original operating-system commands such as `ipconfig`, `ping`, and `mkdir`, with Cisco-style token-by-token abbreviation and a small set of framework commands for the interactive shell.
 
-The Windows native catalog includes **100 commands** covering networking, system administration, files, development, and DevOps.
+The Windows native catalog defines **160 commands** and the Linux native catalog defines **181 commands**, covering networking, system administration, files, development, DevOps, security, databases, and cloud tools. At runtime, only commands whose executable exists on PATH are shown, so for example `mysql` appears only when MySQL is installed.
 
 ### Quick start
 
@@ -253,11 +251,9 @@ Use `nebula enable` to enter a Shell Session, `no nebula enable` or `exit` to le
 | Framework / Shell | `mkdir`, `cd`, `export`, `set`, `help`, `exit`, `alias` |
 | Shell Session | `nebula enable`, `no nebula enable` |
 | Update | `update` (`nebula update` from the native CLI) |
-| Network & remote | `arp`, `curl`, `ftp`, `getmac`, `hostname`, `ipconfig`, `nbtstat`, `net`, `netsh`, `netstat`, `nslookup`, `pathping`, `ping`, `route`, `scp`, `sftp`, `ssh`, `telnet`, `tracert` |
-| Windows admin | `bcdedit`, `bitsadmin`, `certutil`, `chcp`, `chkdsk`, `choco`, `cipher`, `cmd`, `comp`, `compact`, `dism`, `driverquery`, `expand`, `extrac32`, `fc`, `findstr`, `format`, `fsutil`, `gpresult`, `gpupdate`, `icacls`, `logoff`, `mountvol`, `msiexec`, `mstsc`, `notepad`, `openfiles`, `powercfg`, `powershell`, `pwsh`, `qwinsta`, `reg`, `sc`, `schtasks`, `scoop`, `setx`, `sfc`, `shutdown`, `systeminfo`, `takeown`, `taskkill`, `tasklist`, `tree`, `vssadmin`, `where`, `whoami`, `winget`, `winsat`, `wmic` |
-| Files & archives | `7z`, `attrib`, `explorer`, `robocopy`, `tar`, `xcopy` |
-| Dev & DevOps | `adb`, `cargo`, `cmake`, `code`, `docker`, `dotnet`, `ffmpeg`, `gh`, `git`, `go`, `java`, `javac`, `kubectl`, `make`, `mysql`, `node`, `npm`, `npx`, `pnpm`, `psql`, `py`, `python`, `python3`, `rustc`, `sqlite3`, `yarn` |
-| Native pass-through | other executables available on the system outside the catalog, such as `gcc` or specialized tools |
+| Native commands (Windows) | 160 definitions: networking, system administration, files/archives, dev/DevOps, security, databases, cloud — only installed tools are shown — see [Command Reference](docs/command-reference.md) |
+| Native commands (Linux) | 181 definitions: files/text, system/process, networking/remote, package managers, dev/DevOps, security, databases, cloud — only installed tools are shown — see [Command Reference](docs/command-reference.md) |
+| Native pass-through | other executables available on the system outside the catalogs |
 
 ### Security
 

@@ -4,6 +4,8 @@ from nebula.core.native_commands import (
     NativeCommandCatalog,
     NativeCommandSpec,
     NativeResolutionKind,
+    available_native_catalog,
+    linux_native_catalog,
     native_catalog_for_platform,
     windows_native_catalog,
 )
@@ -46,9 +48,18 @@ def test_windows_catalog_covers_common_workflows():
         "tasklist",
         "tree",
         "winget",
+        "openssl",
+        "nmap",
+        "mongosh",
+        "aws",
+        "ansible",
+        "bun",
+        "uv",
+        "helm",
+        "vagrant",
     }
 
-    assert len(catalog.commands) == 100
+    assert len(catalog.commands) >= 150
     assert names >= expected
 
 
@@ -131,9 +142,12 @@ def test_windows_catalog_reports_ambiguous_native_command():
     assert result.kind is NativeResolutionKind.AMBIGUOUS
     assert result.candidates == (
         "nbtstat",
+        "nc",
         "net",
         "netsh",
         "netstat",
+        "nikto",
+        "nmap",
         "node",
         "notepad",
         "npm",
@@ -196,7 +210,89 @@ def test_native_catalog_get_spec_case_insensitive():
     assert catalog.get_spec("missing") is None
 
 
-def test_native_catalog_platform_selection():
-    assert native_catalog_for_platform(OperatingSystem.WINDOWS).commands
-    assert native_catalog_for_platform(OperatingSystem.LINUX).commands == ()
-    assert native_catalog_for_platform(OperatingSystem.MACOS).commands == ()
+def test_case_sensitive_keywords_allow_case_variants():
+    spec = NativeCommandSpec("demo", ("-a", "-A"), case_sensitive_keywords=True)
+
+    assert spec.keywords == ("-a", "-A")
+
+
+def test_linux_catalog_covers_common_workflows():
+    catalog = linux_native_catalog()
+    names = {spec.name for spec in catalog.commands}
+
+    assert len(catalog.commands) >= 170
+    assert catalog.resolve(["pi"]).tokens == ("ping",)
+    assert catalog.resolve(["pip"]).tokens == ("pip",)
+    assert {
+        "apt",
+        "cat",
+        "curl",
+        "docker",
+        "find",
+        "git",
+        "grep",
+        "ip",
+        "journalctl",
+        "ls",
+        "ping",
+        "python",
+        "rsync",
+        "ssh",
+        "systemctl",
+        "vim",
+        "openssl",
+        "nmap",
+        "helm",
+        "mongosh",
+        "mysqldump",
+        "aws",
+        "htop",
+        "lsof",
+    } <= names
+    assert {"ping", "pip", "pip3"} <= names
+
+
+@pytest.mark.parametrize(
+    ("tokens", "expected"),
+    [
+        (["ip", "a"], ("ip", "addr")),
+        (["systemctl", "stat"], ("systemctl", "status")),
+        (["git", "st"], ("git", "status")),
+        (["ping", "-c", "4", "127.0.0.1"], ("ping", "-c", "4", "127.0.0.1")),
+        (["ping", "-C"], ("ping", "-C")),
+        (["grep", "-i", "pattern", "file"], ("grep", "-i", "pattern", "file")),
+    ],
+)
+def test_linux_catalog_contextual_resolution(tokens, expected):
+    result = linux_native_catalog().resolve(tokens)
+
+    assert result.kind is NativeResolutionKind.RESOLVED
+    assert result.tokens == expected
+
+
+def test_available_native_catalog_filters_to_installed_executables():
+    available = {"git", "python", "mysql"}
+
+    def fake_which(name):
+        return f"/fake/{name}" if name in available else None
+
+    catalog = available_native_catalog(windows_native_catalog(), finder=fake_which)
+
+    assert [spec.name for spec in catalog.commands] == sorted(available)
+
+
+def test_native_catalog_platform_selection(monkeypatch):
+    available_by_command = {"ipconfig": r"C:ake\ipconfig.exe", "ls": "/bin/ls"}
+
+    def fake_which(name):
+        return available_by_command.get(name)
+
+    monkeypatch.setattr("nebula.core.native_commands.shutil.which", fake_which)
+
+    windows = native_catalog_for_platform(OperatingSystem.WINDOWS)
+    linux = native_catalog_for_platform(OperatingSystem.LINUX)
+    macos = native_catalog_for_platform(OperatingSystem.MACOS)
+
+    assert [spec.name for spec in windows.commands] == ["ipconfig"]
+    assert [spec.name for spec in linux.commands] == ["ls"]
+    assert macos.commands == ()
