@@ -167,11 +167,14 @@ Status: **implemented (current command surface)**.
   Linux/macOS remain exact pass-through until their catalogs are added.
 - Read-only known native queries (for example `ping`, `systeminfo`,
   `tasklist`, `netstat`, `hostname`, `whoami`, `where`, `findstr`, `nslookup`,
-  `tracert`, and safe `ipconfig`/`arp`/`route`/`sc` query forms) are classified
-  `SAFE`; existing unrecognized native executables remain `UNKNOWN` and require
+  `tracert`, `tree`, `fc`, `comp`, `driverquery`, `getmac`, `pathping`,
+  read-only `git`/`docker`/`kubectl`/package-manager queries, version queries,
+  and safe `ipconfig`/`arp`/`route`/`sc` query forms) are classified `SAFE`.
+  Existing unrecognized native executables remain `UNKNOWN` and require
   confirmation by default, while nonexistent commands are rejected as unknown
-  commands before validation/confirmation. Dangerous native executables remain
-  `DANGEROUS`.
+  commands before validation/confirmation. Dangerous native executables and
+  destructive options (for example `robocopy /mir`, `chkdsk /f`,
+  `vssadmin delete`, `bcdedit`, `logoff`) remain `DANGEROUS`.
 - `mkdir`/`no mkdir` only removes an empty directory, refuses symlinks, the
   filesystem root, and the current working directory or its parents; the
   inverse operation is classified `DANGEROUS` and requires confirmation.

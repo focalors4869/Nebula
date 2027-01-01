@@ -19,6 +19,77 @@ def test_windows_catalog_resolves_contextual_abbreviations():
     assert result.tokens == ("ipconfig", "/all")
 
 
+def test_windows_catalog_covers_common_workflows():
+    catalog = windows_native_catalog()
+
+    names = {spec.name for spec in catalog.commands}
+    expected = {
+        "arp",
+        "bcdedit",
+        "certutil",
+        "curl",
+        "dism",
+        "docker",
+        "git",
+        "ipconfig",
+        "kubectl",
+        "netstat",
+        "node",
+        "npm",
+        "ping",
+        "python",
+        "robocopy",
+        "sc",
+        "schtasks",
+        "ssh",
+        "systeminfo",
+        "tasklist",
+        "tree",
+        "winget",
+    }
+
+    assert len(catalog.commands) == 100
+    assert names >= expected
+
+
+@pytest.mark.parametrize(
+    ("tokens", "expected"),
+    [
+        (["git", "st"], ("git", "status")),
+        (["git", "stat"], ("git", "status")),
+        (["netst"], ("netstat",)),
+        (["py", "--ver"], ("py", "--version")),
+        (["docker", "ps"], ("docker", "ps")),
+        (["kubectl", "get"], ("kubectl", "get")),
+    ],
+)
+def test_windows_catalog_expanded_contextual_resolution(tokens, expected):
+    catalog = windows_native_catalog()
+
+    result = catalog.resolve(tokens)
+
+    assert result.kind is NativeResolutionKind.RESOLVED
+    assert result.tokens == expected
+
+
+@pytest.mark.parametrize(
+    ("tokens", "expected"),
+    [
+        (["python", "-v"], ("python", "-v")),
+        (["ssh", "-t"], ("ssh", "-t")),
+        (["curl", "-I"], ("curl", "-I")),
+        (["tar", "-t"], ("tar", "-t")),
+    ],
+)
+def test_windows_catalog_does_not_change_case_sensitive_option_semantics(tokens, expected):
+    catalog = windows_native_catalog()
+
+    result = catalog.resolve(tokens)
+
+    assert result.kind is NativeResolutionKind.RESOLVED
+    assert result.tokens == expected
+
+
 @pytest.mark.parametrize(
     ("tokens", "expected"),
     [
@@ -58,7 +129,17 @@ def test_windows_catalog_reports_ambiguous_native_command():
     result = windows_native_catalog().resolve(["n"])
 
     assert result.kind is NativeResolutionKind.AMBIGUOUS
-    assert result.candidates == ("netstat", "nslookup")
+    assert result.candidates == (
+        "nbtstat",
+        "net",
+        "netsh",
+        "netstat",
+        "node",
+        "notepad",
+        "npm",
+        "npx",
+        "nslookup",
+    )
     assert result.tokens == ("n",)
 
 
@@ -106,6 +187,13 @@ def test_native_catalog_validation():
         )
     with pytest.raises(TypeError):
         NativeCommandCatalog(("ping",))
+
+
+def test_native_catalog_get_spec_case_insensitive():
+    catalog = windows_native_catalog()
+
+    assert catalog.get_spec("IPCONFIG").name == "ipconfig"
+    assert catalog.get_spec("missing") is None
 
 
 def test_native_catalog_platform_selection():

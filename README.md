@@ -150,6 +150,8 @@ nebula enable
 
 Nebula ใช้คำสั่งต้นฉบับของระบบปฏิบัติการเป็นหลัก เช่น `ipconfig`, `ping`, `mkdir` พร้อมย่อคำสั่งแบบ Cisco IOS ทีละ token และมี framework commands สำหรับใช้งานใน shell
 
+Windows native catalog มี **100 คำสั่ง** ครอบคลุม network, system administration, files, development และ DevOps
+
 ### เริ่มใช้งาน
 
 ```text
@@ -179,6 +181,7 @@ mkdir test      → mkd test
 - ถ้ากำกวม ระบบไม่ execute และแสดงรายการ candidate ทั้งหมดพร้อม `Please specify the command.`
 - ถ้าไม่ตรงกับ framework/catalog และไม่ใช่ executable ที่มีอยู่จริง จะแสดง `Unknown command: <name>` สีขาวพร้อมคำแนะนำให้ตรวจ spelling
 - Tab completion เติมคำให้เมื่อเหลือ candidate เดียว และจะไม่เติมเมื่อกำกวม
+- `?` แบบตามบริบท: `ip ?` แสดง `ipconfig` และ token ถัดไปที่ใช้ได้; `ip /a ?` แสดง `ipconfig /all` และตัวเลือกที่ตามได้ หลังกด Enter คำนำหน้าจะถูกเติมไว้ในบรรทัดถัดไป (ไม่มี `?`) เพื่อพิมพ์ต่อได้ทันที
 
 ใช้ `nebula enable` เพื่อเข้า Shell Session, `no nebula enable` หรือ `exit` เพื่อออก, และ `update` เพื่อตรวจสอบ stable release ใหม่
 
@@ -189,8 +192,11 @@ mkdir test      → mkd test
 | Framework / Shell | `mkdir`, `cd`, `export`, `set`, `help`, `exit`, `alias` |
 | Shell Session | `nebula enable`, `no nebula enable` |
 | Update | `update` (`nebula update` จาก native CLI) |
-| Native commands (Windows catalog) | `arp`, `findstr`, `hostname`, `ipconfig`, `netstat`, `nslookup`, `ping`, `route`, `sc`, `systeminfo`, `tasklist`, `tracert`, `where`, `whoami` |
-| Native pass-through | executable อื่น ๆ ที่มีอยู่ในระบบ เช่น `git`, `python` |
+| Network & remote | `arp`, `curl`, `ftp`, `getmac`, `hostname`, `ipconfig`, `nbtstat`, `net`, `netsh`, `netstat`, `nslookup`, `pathping`, `ping`, `route`, `scp`, `sftp`, `ssh`, `telnet`, `tracert` |
+| Windows admin | `bcdedit`, `bitsadmin`, `certutil`, `chcp`, `chkdsk`, `choco`, `cipher`, `cmd`, `comp`, `compact`, `dism`, `driverquery`, `expand`, `extrac32`, `fc`, `findstr`, `format`, `fsutil`, `gpresult`, `gpupdate`, `icacls`, `logoff`, `mountvol`, `msiexec`, `mstsc`, `notepad`, `openfiles`, `powercfg`, `powershell`, `pwsh`, `qwinsta`, `reg`, `sc`, `schtasks`, `scoop`, `setx`, `sfc`, `shutdown`, `systeminfo`, `takeown`, `taskkill`, `tasklist`, `tree`, `vssadmin`, `where`, `whoami`, `winget`, `winsat`, `wmic` |
+| Files & archives | `7z`, `attrib`, `explorer`, `robocopy`, `tar`, `xcopy` |
+| Dev & DevOps | `adb`, `cargo`, `cmake`, `code`, `docker`, `dotnet`, `ffmpeg`, `gh`, `git`, `go`, `java`, `javac`, `kubectl`, `make`, `mysql`, `node`, `npm`, `npx`, `pnpm`, `psql`, `py`, `python`, `python3`, `rustc`, `sqlite3`, `yarn` |
+| Native pass-through | executable อื่น ๆ ที่มีอยู่ในระบบนอก catalog เช่น `gcc` หรือเครื่องมือเฉพาะทางอื่น ๆ |
 
 ### ความปลอดภัย
 
@@ -204,6 +210,8 @@ mkdir test      → mkd test
 ## English
 
 Nebula focuses on original operating-system commands such as `ipconfig`, `ping`, and `mkdir`, with Cisco-style token-by-token abbreviation and a small set of framework commands for the interactive shell.
+
+The Windows native catalog includes **100 commands** covering networking, system administration, files, development, and DevOps.
 
 ### Quick start
 
@@ -234,6 +242,7 @@ mkdir test      → mkd test
 - Ambiguous input is never executed; all candidates are listed with `Please specify the command.`
 - Input that matches neither the framework/catalog nor an existing OS executable prints `Unknown command: <name>` in white with a spelling hint.
 - Tab completion fills a word only when a single candidate matches; ambiguous matches are left unchanged.
+- Context help: `ip ?` shows `ipconfig` and the next tokens that can follow; `ip /a ?` shows `ipconfig /all` and the remaining options. After Enter, the original prefix is prefilled on the next prompt without `?` so you can continue typing.
 
 Use `nebula enable` to enter a Shell Session, `no nebula enable` or `exit` to leave, and `update` to check for a stable release.
 
@@ -244,8 +253,11 @@ Use `nebula enable` to enter a Shell Session, `no nebula enable` or `exit` to le
 | Framework / Shell | `mkdir`, `cd`, `export`, `set`, `help`, `exit`, `alias` |
 | Shell Session | `nebula enable`, `no nebula enable` |
 | Update | `update` (`nebula update` from the native CLI) |
-| Native commands (Windows catalog) | `arp`, `findstr`, `hostname`, `ipconfig`, `netstat`, `nslookup`, `ping`, `route`, `sc`, `systeminfo`, `tasklist`, `tracert`, `where`, `whoami` |
-| Native pass-through | other executables available on the system, such as `git` and `python` |
+| Network & remote | `arp`, `curl`, `ftp`, `getmac`, `hostname`, `ipconfig`, `nbtstat`, `net`, `netsh`, `netstat`, `nslookup`, `pathping`, `ping`, `route`, `scp`, `sftp`, `ssh`, `telnet`, `tracert` |
+| Windows admin | `bcdedit`, `bitsadmin`, `certutil`, `chcp`, `chkdsk`, `choco`, `cipher`, `cmd`, `comp`, `compact`, `dism`, `driverquery`, `expand`, `extrac32`, `fc`, `findstr`, `format`, `fsutil`, `gpresult`, `gpupdate`, `icacls`, `logoff`, `mountvol`, `msiexec`, `mstsc`, `notepad`, `openfiles`, `powercfg`, `powershell`, `pwsh`, `qwinsta`, `reg`, `sc`, `schtasks`, `scoop`, `setx`, `sfc`, `shutdown`, `systeminfo`, `takeown`, `taskkill`, `tasklist`, `tree`, `vssadmin`, `where`, `whoami`, `winget`, `winsat`, `wmic` |
+| Files & archives | `7z`, `attrib`, `explorer`, `robocopy`, `tar`, `xcopy` |
+| Dev & DevOps | `adb`, `cargo`, `cmake`, `code`, `docker`, `dotnet`, `ffmpeg`, `gh`, `git`, `go`, `java`, `javac`, `kubectl`, `make`, `mysql`, `node`, `npm`, `npx`, `pnpm`, `psql`, `py`, `python`, `python3`, `rustc`, `sqlite3`, `yarn` |
+| Native pass-through | other executables available on the system outside the catalog, such as `gcc` or specialized tools |
 
 ### Security
 

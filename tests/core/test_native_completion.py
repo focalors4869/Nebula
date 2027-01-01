@@ -33,7 +33,17 @@ def test_ambiguous_native_root_prefix_lists_candidates():
 
     results = engine.get_completions("n", 1)
 
-    assert texts(results) == ("netstat", "nslookup")
+    assert texts(results) == (
+        "nbtstat",
+        "net",
+        "netsh",
+        "netstat",
+        "node",
+        "notepad",
+        "npm",
+        "npx",
+        "nslookup",
+    )
 
 
 def test_contextual_native_option_completion():

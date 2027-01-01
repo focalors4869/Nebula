@@ -109,24 +109,110 @@ Please specify the command.
 
 ### Windows native catalog
 
-The Windows catalog currently knows these executables and contextual keywords:
+The Windows catalog currently knows these 100 executables and contextual keywords:
 
 | Command | Known keywords/options (abbreviatable) |
 |---|---|
+| `7z` | `a`, `x`, `e`, `l`, `t`, `d`, `i`, `-p`, `-o`, `-y`, `-aoa`, `-bb0` |
+| `adb` | `devices`, `start-server`, `kill-server`, `shell`, `install`, `uninstall`, `push`, `pull`, `logcat`, `reboot`, `version`, `--version` |
 | `arp` | `-a`, `-d`, `-g`, `-N`, `-s`, `-v`, `/?` |
+| `attrib` | `+r`, `-r`, `+h`, `-h`, `+s`, `-s`, `+a`, `-a`, `/s`, `/d`, `/?` |
+| `bcdedit` | `/enum`, `/create`, `/delete`, `/set`, `/copy`, `/export`, `/import`, `/bootsequence`, `/default`, `/?` |
+| `bitsadmin` | `/transfer`, `/create`, `/addfile`, `/complete`, `/suspend`, `/resume`, `/cancel`, `/list`, `/info`, `/reset`, `/?` |
+| `cargo` | `new`, `init`, `build`, `run`, `test`, `check`, `clean`, `update`, `add`, `remove`, `doc`, `publish`, `install`, `fmt`, `clippy`, `--version`, `--help` |
+| `certutil` | `-hashfile`, `-dump`, `-decode`, `-encode`, `-urlcache`, `-verify`, `-store`, `-view`, `-ping`, `-?` |
+| `chcp` | `/`, `?` |
+| `chkdsk` | `/f`, `/r`, `/v`, `/x`, `/i`, `/c`, `/l`, `/scan`, `/spotfix`, `/offlinescanandfix`, `/?` |
+| `choco` | `search`, `list`, `info`, `install`, `upgrade`, `uninstall`, `outdated`, `sources`, `config`, `--version`, `--help` |
+| `cipher` | `/c`, `/d`, `/e`, `/f`, `/h`, `/k`, `/q`, `/r`, `/s`, `/u`, `/w`, `/x`, `/?` |
+| `cmake` | `-S`, `-B`, `--build`, `--install`, `--config`, `-G`, `-D`, `-A`, `-T`, `--version`, `--help` |
+| `cmd` | `/c`, `/k`, `/q`, `/d`, `/a`, `/u`, `/?` |
+| `code` | `--new-window`, `--reuse-window`, `--wait`, `--goto`, `--install-extension`, `--uninstall-extension`, `--list-extensions`, `--diff`, `--add`, `--version`, `--help` |
+| `comp` | `/a`, `/b`, `/c`, `/n`, `/?` |
+| `compact` | `/c`, `/u`, `/s`, `/q`, `/v`, `/i`, `/f`, `/compact`, `/uncompact`, `/?` |
+| `curl` | `--data`, `--fail`, `--header`, `--head`, `--help`, `--include`, `--location`, `--output`, `--remote-name`, `--request`, `--silent`, `--show-error`, `--user`, `--version` |
+| `dism` | `/online`, `/image`, `/get-imageinfo`, `/get-features`, `/get-packages`, `/get-drivers`, `/get-wiminfo`, `/enable-feature`, `/disable-feature`, `/add-driver`, `/remove-driver`, `/cleanup-image`, `/scanhealth`, `/checkhealth`, `/restorehealth`, `/?` |
+| `docker` | `ps`, `images`, `pull`, `push`, `run`, `exec`, `start`, `stop`, `restart`, `rm`, `rmi`, `logs`, `inspect`, `build`, `compose`, `network`, `volume`, `login`, `logout`, `tag`, `version`, `info`, `--version`, `--help` |
+| `dotnet` | `new`, `build`, `run`, `test`, `restore`, `publish`, `clean`, `add`, `remove`, `list`, `--version`, `--info`, `--help` |
+| `driverquery` | `/v`, `/fo`, `/nh`, `/si`, `/s`, `/u`, `/p`, `/?` |
+| `expand` | `-f`, `-a`, `-r`, `-d`, `-l` |
+| `explorer` | `/root`, `/select`, `/separate`, `/e`, `/n` |
+| `extrac32` | `/e`, `/l`, `/y`, `/a`, `/?` |
+| `fc` | `/a`, `/b`, `/c`, `/i`, `/l`, `/n`, `/off`, `/t`, `/?` |
+| `ffmpeg` | `-version`, `-i`, `-c`, `-c:v`, `-c:a`, `-vf`, `-af`, `-ss`, `-to`, `-t`, `-f`, `-y`, `-n`, `-codec`, `-input`, `-output`, `-filter`, `--help` |
 | `findstr` | `/b`, `/e`, `/l`, `/r`, `/s`, `/i`, `/x`, `/v`, `/n`, `/m`, `/o`, `/p`, `/c:`, `/g:`, `/f:`, `/d:`, `/a:`, `/?` |
+| `format` | `/fs`, `/q`, `/v`, `/y`, `/p`, `/s`, `/?` |
+| `fsutil` | `behavior`, `dirty`, `file`, `fsinfo`, `hardlink`, `objectid`, `quota`, `reparsepoint`, `resource`, `sparse`, `usn`, `volume`, `wim`, `?` |
+| `ftp` | `-a`, `-d`, `-g`, `-i`, `-n`, `-s`, `-v`, `/?` |
+| `getmac` | `/fo`, `/nh`, `/s`, `/u`, `/p`, `/v`, `/?` |
+| `gh` | `auth`, `repo`, `pr`, `issue`, `run`, `workflow`, `release`, `gist`, `status`, `browse`, `api`, `list`, `view`, `checks`, `--version`, `--help` |
+| `git` | `init`, `clone`, `status`, `add`, `commit`, `push`, `pull`, `fetch`, `branch`, `checkout`, `switch`, `merge`, `rebase`, `reset`, `clean`, `restore`, `rm`, `mv`, `log`, `diff`, `show`, `tag`, `remote`, `config`, `rev-parse`, `describe`, `ls-files`, `blame`, `grep`, `--version`, `--help` |
+| `go` | `version`, `env`, `run`, `build`, `test`, `mod`, `get`, `install`, `fmt`, `vet`, `list`, `clean`, `doc`, `help` |
+| `gpresult` | `/r`, `/v`, `/z`, `/scope`, `/user`, `/computer`, `/s`, `/u`, `/p`, `/?` |
+| `gpupdate` | `/force`, `/target`, `/wait`, `/logoff`, `/boot`, `/?` |
 | `hostname` | none |
+| `icacls` | `/grant`, `/deny`, `/remove`, `/reset`, `/setowner`, `/save`, `/restore`, `/inheritance:e`, `/t`, `/c`, `/q`, `/?` |
 | `ipconfig` | `/all`, `/displaydns`, `/flushdns`, `/registerdns`, `/release`, `/release6`, `/renew`, `/renew6`, `/showclassid`, `/setclassid`, `/?` |
+| `java` | `-version`, `--version`, `-jar`, `-cp`, `-classpath`, `--help`, `-X` |
+| `javac` | `-version`, `--version`, `-d`, `-cp`, `-classpath`, `-source`, `-target`, `--release`, `-Xlint`, `--help` |
+| `kubectl` | `version`, `get`, `describe`, `logs`, `apply`, `create`, `delete`, `edit`, `exec`, `port-forward`, `rollout`, `scale`, `config`, `cluster-info`, `top`, `explain`, `api-resources`, `api-versions`, `--help` |
+| `logoff` | `/`, `?` |
+| `make` | `all`, `clean`, `install`, `test`, `build`, `run`, `help`, `--version`, `--directory`, `--dry-run`, `--file`, `--jobs` |
+| `mountvol` | `/l`, `/d`, `/r`, `/n`, `/e`, `/s`, `/?` |
+| `msiexec` | `/i`, `/x`, `/u`, `/f`, `/l`, `/q`, `/qn`, `/qb`, `/quiet`, `/passive`, `/?` |
+| `mstsc` | `/v`, `/f`, `/w`, `/h`, `/admin`, `/multimon`, `/?` |
+| `mysql` | `--host`, `--user`, `--port`, `--password`, `--database`, `--execute`, `--version`, `--help` |
+| `nbtstat` | `-c`, `-n`, `/?` |
+| `net` | `user`, `users`, `share`, `localgroup`, `group`, `use`, `view`, `start`, `stop`, `pause`, `continue`, `stats`, `session`, `sessions`, `time`, `config`, `accounts`, `computer`, `print`, `help`, `/?` |
+| `netsh` | `interface`, `ip`, `ipv4`, `ipv6`, `wlan`, `advfirewall`, `firewall`, `portproxy`, `http`, `trace`, `winsock`, `winhttp`, `show`, `set`, `add`, `delete`, `dump`, `?` |
 | `netstat` | `-a`, `-b`, `-e`, `-f`, `-n`, `-o`, `-p`, `-r`, `-s`, `-t`, `-v`, `-x` |
+| `node` | `-e`, `--eval`, `-p`, `--print`, `-c`, `--check`, `--inspect`, `--version`, `--help` |
+| `notepad` | `/a`, `/?` |
+| `npm` | `install`, `i`, `ci`, `uninstall`, `un`, `update`, `up`, `run`, `run-script`, `test`, `start`, `build`, `publish`, `pack`, `init`, `create`, `list`, `ls`, `outdated`, `view`, `show`, `audit`, `config`, `cache`, `--version`, `--help` |
+| `npx` | `--yes`, `-y`, `--package`, `-p`, `--version`, `--help` |
 | `nslookup` | `-type=`, `-query=`, `-timeout=`, `-retry=`, `-port=`, `-vc`, `-d`, `-debug`, `-?` |
+| `openfiles` | `/query`, `/local`, `/disconnect`, `/close`, `/list`, `/files`, `/?` |
+| `pathping` | `-4`, `-6`, `-g`, `-h`, `-n`, `-p`, `-q`, `-R`, `-S`, `-w`, `/?` |
 | `ping` | `-4`, `-6`, `-a`, `-f`, `-i`, `-l`, `-n`, `-r`, `-s`, `-t`, `-v`, `-w`, `/?` |
+| `pnpm` | `install`, `i`, `add`, `remove`, `update`, `run`, `test`, `build`, `start`, `publish`, `exec`, `dlx`, `list`, `ls`, `outdated`, `why`, `--version`, `--help` |
+| `powercfg` | `/list`, `/query`, `/batteryreport`, `/energy`, `/sleepstudy`, `/change`, `/setactive`, `/hibernate`, `/devicequery`, `/?` |
+| `powershell` | `-NoProfile`, `-NoLogo`, `-ExecutionPolicy`, `-Command`, `-File`, `-EncodedCommand`, `-Version`, `-Help`, `-NonInteractive`, `-WindowStyle` |
+| `psql` | `-h`, `-U`, `-d`, `-p`, `-c`, `-f`, `-l`, `--version`, `--help` |
+| `pwsh` | `-NoProfile`, `-NoLogo`, `-ExecutionPolicy`, `-Command`, `-File`, `-EncodedCommand`, `-Version`, `-Help`, `-NonInteractive`, `-WindowStyle` |
+| `py` | `-m`, `-c`, `--version`, `--help` |
+| `python` | `-m`, `-c`, `--version`, `--help`, `-i`, `-u`, `-X`, `-W` |
+| `python3` | `-m`, `-c`, `--version`, `--help`, `-i`, `-u`, `-X`, `-W` |
+| `qwinsta` | `/server`, `/mode`, `/query`, `/?` |
+| `reg` | `query`, `add`, `delete`, `copy`, `export`, `import`, `save`, `restore`, `load`, `unload`, `compare`, `flush`, `/v`, `/ve`, `/s`, `/f`, `/?` |
+| `robocopy` | `/e`, `/mir`, `/purge`, `/move`, `/copy`, `/dcopy`, `/sec`, `/xo`, `/xc`, `/xn`, `/np`, `/njh`, `/njs`, `/log`, `/xf`, `/xd`, `/l`, `/z`, `/mt`, `/?` |
 | `route` | `print`, `add`, `delete`, `change`, `/?` |
+| `rustc` | `--crate-type`, `--emit`, `-g`, `--version`, `--help` |
 | `sc` | `query`, `queryex`, `start`, `stop`, `pause`, `continue`, `config`, `description`, `delete`, `create`, `failure`, `failureflag`, `getdisplayname`, `getkeyname`, `sdshow`, `sdset`, `qc`, `qdescription`, `qfailure`, `qfailureflag`, `qsidtype`, `qtriggerinfo`, `querylock`, `/?` |
+| `schtasks` | `/query`, `/create`, `/delete`, `/change`, `/run`, `/end`, `/show`, `/tn`, `/tr`, `/sc`, `/st`, `/sd`, `/ru`, `/rp`, `/fo`, `/v`, `/?` |
+| `scoop` | `search`, `install`, `update`, `uninstall`, `list`, `info`, `status`, `outdated`, `bucket`, `cache`, `cleanup`, `--version`, `--help` |
+| `scp` | `-r`, `-i`, `-q`, `-4`, `-6`, `--help` |
+| `setx` | `/m`, `/s`, `/u`, `/p`, `/?` |
+| `sfc` | `/scannow`, `/verifyonly`, `/scanonce`, `/purgecache`, `/?` |
+| `sftp` | `-i`, `-b`, `-q`, `--help` |
+| `shutdown` | `/s`, `/r`, `/g`, `/h`, `/l`, `/a`, `/t`, `/c`, `/f`, `/i`, `/?` |
+| `sqlite3` | `-version`, `-help`, `-header`, `-column`, `-csv`, `-json`, `.help`, `.tables`, `.schema`, `.databases`, `.quit` |
+| `ssh` | `-p`, `-i`, `-J`, `-o`, `-q`, `-4`, `-6`, `--help` |
 | `systeminfo` | `/fo`, `/nh`, `/s`, `/u`, `/p`, `/?` |
+| `takeown` | `/f`, `/a`, `/r`, `/d`, `/?` |
+| `tar` | `--create`, `--extract`, `--list`, `--gzip`, `--bzip2`, `--file`, `--verbose`, `--directory`, `--version`, `--help` |
+| `taskkill` | `/pid`, `/im`, `/f`, `/t`, `/?` |
 | `tasklist` | `/fi`, `/fo`, `/nh`, `/s`, `/svc`, `/u`, `/p`, `/v`, `/?` |
+| `telnet` | `-l`, `-f`, `-a`, `-e`, `/?` |
 | `tracert` | `-4`, `-6`, `-d`, `-h`, `-j`, `-w`, `-R`, `-S`, `/?` |
+| `tree` | `/a`, `/f`, `/?` |
+| `vssadmin` | `list`, `create`, `delete`, `resize`, `shadowstorage`, `/all`, `/quiet`, `/for`, `/?` |
 | `where` | `/r`, `/f`, `/t`, `/?` |
 | `whoami` | `/all`, `/groups`, `/priv`, `/fo`, `/nh`, `/user`, `/?` |
+| `winget` | `search`, `install`, `upgrade`, `list`, `show`, `uninstall`, `source`, `export`, `import`, `--version`, `--help` |
+| `winsat` | `disk`, `cpu`, `mem`, `graphics`, `formal`, `cpuformal`, `memformal`, `diskformal`, `/?` |
+| `wmic` | `process`, `service`, `os`, `computersystem`, `logicaldisk`, `memorychip`, `nicconfig`, `useraccount`, `qfe`, `get`, `list`, `where`, `call`, `/format`, `/?` |
+| `xcopy` | `/e`, `/i`, `/s`, `/y`, `/h`, `/k`, `/r`, `/d`, `/t`, `/c`, `/?` |
+| `yarn` | `install`, `add`, `remove`, `upgrade`, `run`, `test`, `build`, `start`, `publish`, `init`, `list`, `info`, `why`, `--version`, `--help` |
 
 Existing OS executables outside the catalog and unknown option/value tokens
 continue through exact native pass-through. A token that matches neither a
@@ -211,7 +297,13 @@ System section below.
 
 - `help` — list framework and native commands.
 - `help <command...>` — show registry command metadata.
-- `?` / `<prefix>?` — context help.
+- `?` — general help.
+- `<prefix>?` — context help. Registered commands show metadata or available
+  subcommands. Native commands resolve through the native catalog and show the
+  canonical command line plus remaining known tokens, for example:
+  `ip ?` → `ipconfig` + options; `ip /a ?` → `ipconfig /all` + remaining
+  options. After Enter, the original prefix without `?` is prefilled on the
+  next prompt so typing can continue.
 - `alias`, `alias <name>`, `alias <name> = <expansion>`, `no alias <name>` —
   manage runtime aliases.
 - `exit` — exit the interactive shell.

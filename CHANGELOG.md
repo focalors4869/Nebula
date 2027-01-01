@@ -8,13 +8,19 @@ All notable changes to Nebula are documented in this file.
 
 - Replaced legacy category wrappers (`network`, `system`, `file`, `process`,
   `security`, `dev`, `developer`, `custom`, `config`) with original OS
-  commands and a Windows native command catalog (14 commands) supporting
-  Cisco-style token-by-token contextual abbreviation.
+  commands and a 100-command Windows native catalog supporting Cisco-style
+  token-by-token contextual abbreviation across networking, system
+  administration, files/archives, and development/DevOps workflows.
+- Added read-only `SAFE` classifications and destructive-option guards for
+  common diagnostics, developer tools, package managers, backup copy tools,
+  disk repair, and shadow-copy commands.
 - Added live stdout/stderr streaming for native commands.
 - Added contextual native completion; Tab fills only a unique candidate and
   leaves ambiguous prefixes unchanged.
 - Replaced `[Resolved]` previews and `Executing...` messages with a green
   canonical command line shown only when the entered command was abbreviated.
+- Added context-sensitive `?` help for native commands (including resolved
+  command lines and available next tokens) with next-prompt prefix prefill.
 - Nonexistent commands that match no framework/catalog command or existing OS
   executable now show a white `Unknown command: <name>` message with a
   spelling hint (exit 127) without confirmation or execution.

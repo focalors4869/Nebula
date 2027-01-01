@@ -307,13 +307,9 @@ class CompletionEngine:
             return ()
         if resolution.kind is not NativeResolutionKind.RESOLVED:
             return None
-        spec_name = resolution.tokens[0].casefold()
-        spec = next(
-            command
-            for command in self._native_catalog.commands
-            if command.name.casefold() == spec_name
-        )
-        if not spec.keywords:
+        spec_name = resolution.tokens[0]
+        spec = self._native_catalog.get_spec(spec_name)
+        if spec is None or not spec.keywords:
             return None
         matches = (
             tuple(keyword for keyword in spec.keywords if keyword.casefold().startswith(lookup))

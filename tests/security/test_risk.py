@@ -24,6 +24,11 @@ def test_risk_level_values():
         ("git", ("reset", "--hard")),
         ("git", ("clean", "-fd")),
         ("reg", ("delete", "HKLM\\Software\\Example")),
+        ("bcdedit", ("/enum",)),
+        ("logoff", ()),
+        ("robocopy", ("src", "dst", "/mir")),
+        ("chkdsk", ("C:", "/f")),
+        ("vssadmin", ("delete", "shadows")),
     ],
 )
 def test_dangerous_native_commands_are_classified_dangerous(executable, arguments):
@@ -36,10 +41,18 @@ def test_dangerous_native_commands_are_classified_dangerous(executable, argument
     ("executable", "arguments"),
     [
         ("git", ("status",)),
+        ("git", ("log",)),
         ("python", ("--version",)),
         ("C:\\venv\\python.exe", ("--version",)),
         ("node", ("-v",)),
         ("git", ("--version",)),
+        ("npm", ("list",)),
+        ("docker", ("ps",)),
+        ("kubectl", ("get", "pods")),
+        ("java", ("-version",)),
+        ("go", ("version",)),
+        ("tree", ("/f",)),
+        ("vssadmin", ("list", "shadows")),
     ],
 )
 def test_safe_native_commands_are_classified_safe(executable, arguments):
@@ -55,6 +68,9 @@ def test_safe_native_commands_are_classified_safe(executable, arguments):
         ("cp", ("a", "b")),
         ("move", ("a", "b")),
         ("chmod", ("755", "script.sh")),
+        ("xcopy", ("a", "b")),
+        ("robocopy", ("a", "b")),
+        ("attrib", ("+r", "file.txt")),
     ],
 )
 def test_moderate_native_commands_are_classified_moderate(executable, arguments):
@@ -69,6 +85,7 @@ def test_moderate_native_commands_are_classified_moderate(executable, arguments)
         ("python", ("-c", "print(1)")),
         ("git", ("clone", "https://example.invalid/repo")),
         ("npm", ("install",)),
+        ("docker", ("run", "alpine")),
         ("unknown-tool", ()),
     ],
 )

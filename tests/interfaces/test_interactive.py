@@ -6,6 +6,7 @@ from prompt_toolkit.history import InMemoryHistory
 
 from nebula.commands.builtin.context import SessionControl
 from nebula.core.completion import CompletionEngine
+from nebula.core.native_commands import windows_native_catalog
 from nebula.core.registry import CommandMetadata, CommandRegistry
 from nebula.interfaces.interactive import (
     CONTINUATION_PROMPT,
@@ -202,6 +203,79 @@ def test_question_mark_shows_ambiguous_candidates():
     assert "  show" in stdout
     assert "  shutdown" in stdout
     assert "  shell" in stdout
+
+
+def test_native_question_mark_shows_resolved_command_and_next_tokens():
+    _, stdout, stderr, _ = run_shell(
+        lines=["ip ?", "exit"],
+        native_catalog=windows_native_catalog(),
+    )
+
+    assert stderr == ""
+    assert "ipconfig" in stdout
+    assert "Display Windows IP configuration." in stdout
+    assert "Available next tokens:" in stdout
+    assert "  /all" in stdout
+    assert "  /flushdns" in stdout
+
+
+def test_native_question_mark_after_contextual_option_excludes_used_token():
+    _, stdout, stderr, _ = run_shell(
+        lines=["ip /a ?", "exit"],
+        native_catalog=windows_native_catalog(),
+    )
+
+    assert stderr == ""
+    assert "ipconfig /all" in stdout
+    assert "Available next tokens:" in stdout
+    assert "  /displaydns" in stdout
+    assert "\n  /all\n" not in stdout
+
+
+def test_native_question_mark_rejects_negation():
+    _, stdout, _, _ = run_shell(
+        lines=["no ip ?", "exit"],
+        native_catalog=windows_native_catalog(),
+    )
+
+    assert "Negation is not supported" in stdout
+
+
+def test_question_mark_prefills_original_prefix_for_next_prompt(monkeypatch):
+    class FakePromptSession:
+        def __init__(self, responses):
+            self.responses = iter(responses)
+            self.calls = []
+
+        def prompt(self, message, default=""):
+            self.calls.append((message, default))
+            return next(self.responses)
+
+    class FakeStdin:
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr("sys.stdin", FakeStdin())
+    stdout = StringIO()
+    stderr = StringIO()
+    shell = InteractiveShell(
+        session_control=SessionControl(),
+        read_line=None,
+        stdout=stdout,
+        stderr=stderr,
+        history=InMemoryHistory(),
+        native_catalog=windows_native_catalog(),
+    )
+    fake_prompt = FakePromptSession(["ip /a ?", "exit"])
+    shell._prompt_session = fake_prompt
+
+    exit_code = shell.run()
+
+    assert exit_code == 0
+    assert fake_prompt.calls[0] == (PROMPT, "")
+    assert fake_prompt.calls[1] == (PROMPT, "ip /a ")
+    assert "ipconfig /all" in stdout.getvalue()
+    assert stderr.getvalue() == ""
 
 
 def test_quoted_question_mark_is_an_argument_not_help():

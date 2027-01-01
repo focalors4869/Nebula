@@ -46,6 +46,7 @@ CLI / Interactive Shell
 | `src/nebula/core/registry.py` | Store hierarchical commands, handlers, and command metadata. |
 | `src/nebula/core/resolver.py` | Resolve command paths, ambiguity, unknown/incomplete commands, and negation support. |
 | `src/nebula/core/native_commands.py` | Platform-aware native command catalog and context-sensitive Cisco-style token abbreviation (Windows catalog implemented first). |
+| `src/nebula/core/native_catalog_data.py` | Static Windows native catalog data covering 100 networking, administration, file, and development commands. |
 | `src/nebula/security/risk.py` | Command risk metadata and native risk classification rules. |
 
 ### Implemented in Phase 3
@@ -274,10 +275,12 @@ token-by-token: the first token matches original executable/command names;
 later tokens match contextual keywords/options for that command; exact match
 has priority over unique prefix; case-insensitive; values and unknown options
 are preserved; ambiguity returns candidates and never executes. Windows is
-implemented first (`ipconfig`, `ping`, `systeminfo`, `tasklist`, `netstat`,
-`tracert`, `route`, `arp`, `nslookup`, `hostname`, `whoami`, `where`,
-`findstr`, `sc`); Linux/macOS catalogs are not populated yet and retain exact
-native pass-through.
+implemented first with 100 commands across networking, Windows administration,
+files/archives, and development/DevOps (for example `ipconfig`, `ping`,
+`systeminfo`, `tasklist`, `netstat`, `tracert`, `route`, `arp`, `nslookup`,
+`findstr`, `sc`, `git`, `docker`, `kubectl`, `npm`, `python`, `winget`, and
+`robocopy`); Linux/macOS catalogs are not populated yet and retain exact native
+pass-through.
 
 The previous category wrapper modules (`network`, `system`, `file`,
 `process`, `security`, `developer`, `custom`, `config`) are no longer

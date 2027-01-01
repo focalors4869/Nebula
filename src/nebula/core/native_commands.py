@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from nebula.core.native_catalog_data import WINDOWS_NATIVE_SPEC_DATA
 from nebula.utils.platform import OperatingSystem, detect_operating_system
 
 
@@ -100,6 +101,14 @@ class NativeCommandCatalog:
     def commands(self) -> tuple[NativeCommandSpec, ...]:
         return self._commands
 
+    def get_spec(self, name: str) -> NativeCommandSpec | None:
+        """Return the catalog spec for an exact command name, case-insensitively."""
+        lowered = name.casefold()
+        for command in self._commands:
+            if command.name.casefold() == lowered:
+                return command
+        return None
+
     def resolve(self, tokens: tuple[str, ...] | list[str]) -> NativeResolution:
         """Resolve native tokens against this catalog."""
         original = tuple(tokens)
@@ -144,142 +153,12 @@ class NativeCommandCatalog:
 
 def windows_native_catalog() -> NativeCommandCatalog:
     """Return native commands and known options for Windows."""
-    return NativeCommandCatalog(
-        (
-            NativeCommandSpec(
-                "arp",
-                ("-a", "-d", "-g", "-N", "-s", "-v", "/?"),
-                "Display or modify the ARP table.",
-            ),
-            NativeCommandSpec(
-                "findstr",
-                (
-                    "/b",
-                    "/e",
-                    "/l",
-                    "/r",
-                    "/s",
-                    "/i",
-                    "/x",
-                    "/v",
-                    "/n",
-                    "/m",
-                    "/o",
-                    "/p",
-                    "/c:",
-                    "/g:",
-                    "/f:",
-                    "/d:",
-                    "/a:",
-                    "/?",
-                ),
-                "Search for strings in files.",
-            ),
-            NativeCommandSpec("hostname", (), "Display the computer host name."),
-            NativeCommandSpec(
-                "ipconfig",
-                (
-                    "/all",
-                    "/displaydns",
-                    "/flushdns",
-                    "/registerdns",
-                    "/release",
-                    "/release6",
-                    "/renew",
-                    "/renew6",
-                    "/showclassid",
-                    "/setclassid",
-                    "/?",
-                ),
-                "Display Windows IP configuration.",
-            ),
-            NativeCommandSpec(
-                "netstat",
-                ("-a", "-b", "-e", "-f", "-n", "-o", "-p", "-r", "-s", "-t", "-v", "-x"),
-                "Display network connections and statistics.",
-            ),
-            NativeCommandSpec(
-                "nslookup",
-                (
-                    "-type=",
-                    "-query=",
-                    "-timeout=",
-                    "-retry=",
-                    "-port=",
-                    "-vc",
-                    "-d",
-                    "-debug",
-                    "-?",
-                ),
-                "Query DNS records.",
-            ),
-            NativeCommandSpec(
-                "ping",
-                ("-4", "-6", "-a", "-f", "-i", "-l", "-n", "-r", "-s", "-t", "-v", "-w", "/?"),
-                "Send ICMP echo requests.",
-            ),
-            NativeCommandSpec(
-                "route",
-                ("print", "add", "delete", "change", "/?"),
-                "Display or modify the IP routing table.",
-            ),
-            NativeCommandSpec(
-                "sc",
-                (
-                    "query",
-                    "queryex",
-                    "start",
-                    "stop",
-                    "pause",
-                    "continue",
-                    "config",
-                    "description",
-                    "delete",
-                    "create",
-                    "failure",
-                    "failureflag",
-                    "getdisplayname",
-                    "getkeyname",
-                    "sdshow",
-                    "sdset",
-                    "qc",
-                    "qdescription",
-                    "qfailure",
-                    "qfailureflag",
-                    "qsidtype",
-                    "qtriggerinfo",
-                    "querylock",
-                    "/?",
-                ),
-                "Manage Windows services.",
-            ),
-            NativeCommandSpec(
-                "systeminfo",
-                ("/fo", "/nh", "/s", "/u", "/p", "/?"),
-                "Display system information.",
-            ),
-            NativeCommandSpec(
-                "tasklist",
-                ("/fi", "/fo", "/nh", "/s", "/svc", "/u", "/p", "/v", "/?"),
-                "Display running processes.",
-            ),
-            NativeCommandSpec(
-                "tracert",
-                ("-4", "-6", "-d", "-h", "-j", "-w", "-R", "-S", "/?"),
-                "Trace the route to a destination.",
-            ),
-            NativeCommandSpec(
-                "where",
-                ("/r", "/f", "/t", "/?"),
-                "Locate files on the system.",
-            ),
-            NativeCommandSpec(
-                "whoami",
-                ("/all", "/groups", "/priv", "/fo", "/nh", "/user", "/?"),
-                "Display the current user identity.",
-            ),
-        )
-    )
+    specs = [
+        NativeCommandSpec(name, keywords, description)
+        for name, keywords, description in WINDOWS_NATIVE_SPEC_DATA
+    ]
+    specs.sort(key=lambda spec: spec.name.casefold())
+    return NativeCommandCatalog(tuple(specs))
 
 
 def native_catalog_for_platform(

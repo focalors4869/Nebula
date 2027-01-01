@@ -30,7 +30,11 @@ from nebula.commands.builtin.session import (
 from nebula.configuration.schema import ConfigError
 from nebula.core.completion import CompletionEngine
 from nebula.core.matcher import MatchKind, match_command
-from nebula.core.native_commands import native_catalog_for_platform
+from nebula.core.native_commands import (
+    NativeCommandCatalog,
+    NativeResolutionKind,
+    native_catalog_for_platform,
+)
 from nebula.core.parser import ParsedCommand, ParseError, parse_command_line
 from nebula.core.registry import Command, CommandRegistry
 from nebula.core.resolver import (
@@ -42,6 +46,7 @@ from nebula.core.tokenizer import TokenizationError, tokenize
 from nebula.execution.executor import ExecutionEngine, ExecutionSettings
 from nebula.runtime import Runtime, build_runtime
 from nebula.security.confirmation import AFFIRMATIVE_ANSWERS
+from nebula.utils.formatter import format_native_command_text
 from nebula.utils.history import SanitizedFileHistory, default_history_path
 from nebula.utils.platform import UnsupportedPlatformError
 
@@ -155,6 +160,7 @@ class InteractiveShell:
         registry: CommandRegistry | None = None,
         engine: ExecutionEngine | None = None,
         completion_engine: CompletionEngine | None = None,
+        native_catalog: NativeCommandCatalog | None = None,
         settings: ExecutionSettings | None = None,
         alias_manager: AliasManager | None = None,
         session_control: SessionControl,
@@ -187,6 +193,10 @@ class InteractiveShell:
         self._stdout = stdout
         self._stderr = stderr
         self._read_line_func = read_line
+        self._native_catalog = (
+            native_catalog if native_catalog is not None else native_catalog_for_platform()
+        )
+        self._pending_prefill = ""
 
         if engine is not None:
             self._engine = engine
@@ -204,7 +214,7 @@ class InteractiveShell:
         self._completion_engine = completion_engine or CompletionEngine(
             self._registry,
             alias_manager=self._alias_manager,
-            native_catalog=native_catalog_for_platform(),
+            native_catalog=self._native_catalog,
         )
         self._history: History = (
             history
@@ -235,6 +245,8 @@ class InteractiveShell:
                     if ends_with_unquoted_question_mark(stripped):
                         help_text = self._question_mark_help(stripped)
                         self._write_out(self._color_first_line(help_text) + "\n")
+                        prefix_text = stripped[:-1].rstrip()
+                        self._pending_prefill = f"{prefix_text} " if prefix_text else ""
                         continue
 
                     try:
@@ -291,6 +303,8 @@ class InteractiveShell:
         return colored + (separator + remainder if separator else "")
 
     def _read_line(self, prompt: str) -> str:
+        prefill = self._pending_prefill
+        self._pending_prefill = ""
         if self._read_line_func is not None:
             return self._read_line_func(prompt)
         if not sys.stdin.isatty():
@@ -298,6 +312,8 @@ class InteractiveShell:
         if self._prompt_session is None:
             self._prompt_session = self._build_prompt_session()
         message = [("class:prompt", prompt)] if self._colors else prompt
+        if prefill:
+            return self._prompt_session.prompt(message, default=prefill)
         return self._prompt_session.prompt(message)
 
     def _build_prompt_session(self) -> PromptSession[str]:
@@ -329,7 +345,7 @@ class InteractiveShell:
                 seen.add(shell_command)
         lines = ["Available commands:"]
         lines.extend(f"  {name}" for name in names)
-        native_names = [spec.name for spec in native_catalog_for_platform().commands]
+        native_names = [spec.name for spec in self._native_catalog.commands]
         if native_names:
             lines.append("")
             lines.append("Native commands:")
@@ -445,6 +461,15 @@ class InteractiveShell:
         if len(command_tokens) == 1 and command_tokens[0].lower() in SHELL_COMMAND_HELP:
             return SHELL_COMMAND_HELP[command_tokens[0].lower()]
 
+        root_match = match_command(command_tokens[0], self._registry.root_commands())
+        if root_match.kind is MatchKind.NONE:
+            native_help = self._native_question_mark_help(
+                command_tokens,
+                negated=bool(tokens and tokens[0].lower() == "no"),
+            )
+            if native_help is not None:
+                return native_help
+
         children = self._registry.root_commands()
         resolved_path: list[str] = []
         index = 0
@@ -479,6 +504,37 @@ class InteractiveShell:
             for child in children
         ]
         return "Available subcommands:\n" + "\n".join(f"  {item}" for item in available)
+
+    def _native_question_mark_help(
+        self,
+        command_tokens: tuple[str, ...],
+        *,
+        negated: bool,
+    ) -> str | None:
+        resolution = self._native_catalog.resolve(command_tokens)
+        if resolution.kind is NativeResolutionKind.NONE:
+            return None
+        if negated:
+            return "Error: Negation is not supported for this command."
+        if resolution.kind is NativeResolutionKind.AMBIGUOUS:
+            return format_ambiguous_message(resolution.candidates)
+
+        spec = self._native_catalog.get_spec(resolution.tokens[0])
+        if spec is None:
+            return None
+        canonical = format_native_command_text(spec.name, resolution.tokens[1:])
+        used = {token.casefold() for token in resolution.tokens[1:]}
+        remaining = [keyword for keyword in spec.keywords if keyword.casefold() not in used]
+        lines = [canonical]
+        if spec.description:
+            lines.append(spec.description)
+        lines.append("")
+        if remaining:
+            lines.append("Available next tokens:")
+            lines.extend(f"  {keyword}" for keyword in remaining)
+        else:
+            lines.append("No additional known tokens; values or arguments may follow.")
+        return "\n".join(lines)
 
 
 def run_interactive_shell(runtime: Runtime | None = None) -> int:
