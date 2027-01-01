@@ -32,7 +32,11 @@ from nebula.core.completion import CompletionEngine
 from nebula.core.matcher import MatchKind, match_command
 from nebula.core.parser import ParsedCommand, ParseError, parse_command_line
 from nebula.core.registry import Command, CommandRegistry
-from nebula.core.resolver import CommandResolver, ResolutionStatus
+from nebula.core.resolver import (
+    CommandResolver,
+    ResolutionStatus,
+    format_ambiguous_message,
+)
 from nebula.core.tokenizer import TokenizationError, tokenize
 from nebula.execution.executor import ExecutionEngine, ExecutionSettings
 from nebula.runtime import Runtime, build_runtime
@@ -451,9 +455,7 @@ class InteractiveShell:
                 candidates = tuple(
                     " ".join((*resolved_path, candidate.name)) for candidate in match.candidates
                 )
-                return "Ambiguous command:\n" + "\n".join(
-                    f"  {candidate}" for candidate in candidates
-                )
+                return format_ambiguous_message(candidates)
             if is_last:
                 return f"No matches for '{token}'."
             return f"Unknown command: {' '.join((*resolved_path, token))}"

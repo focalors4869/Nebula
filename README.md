@@ -39,6 +39,64 @@ NEBULA> config show
 NEBULA> config validate
 ```
 
+### การย่อคำสั่ง (Hierarchical Prefix Resolution)
+
+Nebula จับคู่คำสั่งทีละ Token ตามลำดับชั้น และตรวจสอบเฉพาะคำสั่งย่อยในระดับปัจจุบัน ทำให้แต่ละ Token ย่อได้อิสระต่อกันหากไม่กำกวม
+
+```text
+system info    # คำสั่งเต็ม
+sys info       # ย่อคำสั่งระดับบน
+sys in         # ย่อทุก Token ที่ไม่กำกวม
+SYS IN         # ไม่สนใจตัวพิมพ์เล็ก/ใหญ่
+```
+
+- **Exact Match Priority:** Token ที่ตรงกับคำสั่งเต็มจะถูกเลือกทันที ไม่กลายเป็น ambiguous แม้มีคำสั่งอื่นขึ้นต้นเหมือนกัน
+- **Unique Prefix Matching:** หากไม่มี exact match จะเลือกคำสั่งที่ชื่อขึ้นต้นด้วย Token นั้นเมื่อมีผู้สมัครเพียงรายการเดียว รองรับตั้งแต่ 1 ตัวอักษรขึ้นไป
+- **Arguments:** Token ที่เหลือหลังจากจบคำสั่งจะถูกส่งเป็น arguments ตามเดิม และจะไม่ถูกนำไปจับคู่เป็นคำสั่ง
+- **Ambiguous:** หากมีคำสั่งที่ขึ้นต้นตรงกันมากกว่าหนึ่งรายการ Nebula จะไม่ execute และแสดงรายการผู้สมัครทั้งหมด
+
+ตัวอย่าง Exact Match (สมมติ Registry มีคำสั่ง `test` และ `testing`):
+
+```text
+test   → test
+testi  → testing
+tes    → Ambiguous (test, testing)
+```
+
+ตัวอย่าง Ambiguous จากคำสั่งจริง:
+
+```text
+NEBULA> net i
+Ambiguous command:
+  network ip
+  network interfaces
+
+Please specify the command.
+```
+
+แก้ไขได้โดยพิมพ์ตัวอักษรเพิ่มหรือระบุคำสั่งเต็ม เช่น `net ip` หรือ `network interfaces`
+
+### `no`, Alias, Plugin และ Custom Commands
+
+- ใช้ `no` นำหน้าคำสั่งที่รองรับ negation เช่น `no mkdir workspace` หรือ `no nebula enable`
+- คำสั่งที่รองรับ negation จะเรียก inverse operation ผ่าน validation และ confirmation เดิม
+- Alias ถูกพิจารณาหลังจาก Registry ไม่พบคำสั่งที่ตรงกันในระดับบนสุดเท่านั้น; ใช้ `alias <name> = <expansion>` เพื่อกำหนด alias และ `no alias <name>` เพื่อลบ
+- คำสั่งจาก Plugin ที่ได้รับอนุมัติและโหลดแล้ว และคำสั่งในหมวด Custom ถูกเพิ่มใน Registry เดียวกัน จึงใช้กฎ exact match, prefix และ hierarchy เดียวกัน
+- ดูรายการได้ด้วย `custom commands`, `custom aliases` และ `custom plugins`
+
+### Help และ Completion
+
+```text
+NEBULA> help
+NEBULA> help sys in
+NEBULA> ?
+NEBULA> sys in?
+```
+
+- `help <command>` และ `<prefix>?` ใช้การ resolve แบบ hierarchical และแสดง canonical path ของคำสั่ง
+- Tab completion แนะนำคำสั่งและ subcommands ตามระดับปัจจุบัน รองรับ Case-insensitive prefix, negation และ alias expansion โดยไม่ execute คำสั่ง
+- หากคำสั่งกำกวมจะแสดง candidate ทั้งหมดพร้อมข้อความ `Please specify the command.`
+
 ### ใช้งานจาก Native Shell
 
 เรียกคำสั่งผ่าน Nebula ได้โดยไม่ต้องเข้า Interactive Shell:
@@ -65,6 +123,14 @@ nebula en
 ```text
 NEBULA> no nebula enable
 ```
+
+หรือใช้คำสั่งย่อ:
+
+```text
+NEBULA> no nebula en
+```
+
+หากเปิด Shell Session อยู่แล้ว การเรียก `nebula enable` ซ้ำจะถูกปฏิเสธ และ `nebula e` จาก Native Shell จะรายงาน Ambiguous ระหว่าง `export` กับ `enable` โดยไม่เริ่ม Shell
 
 ### คำสั่งช่วยเหลือ
 
@@ -383,11 +449,13 @@ Enter a Shell Session:
 nebula enable
 ```
 
-Exit the session:
+Use `nebula en` as a unique prefix. Exit the session with:
 
 ```text
 NEBULA> no nebula enable
 ```
+
+or its prefix form `no nebula en`. Recursive `nebula enable` is rejected while a session is active, and `nebula e` from a native shell is ambiguous between `export` and `enable` without starting a session.
 
 Explore commands:
 
@@ -398,6 +466,63 @@ NEBULA> system services
 NEBULA> file tree src
 NEBULA> config show
 ```
+
+### Command Resolution
+
+Nebula resolves each command token independently at the current level of the command hierarchy:
+
+```text
+system info    # canonical command
+sys info       # abbreviated root command
+sys in         # abbreviated root and subcommand
+SYS IN         # case-insensitive matching
+```
+
+- **Exact Match Priority:** A complete command name wins immediately, even when other commands start with the same characters.
+- **Unique Prefix Matching:** If no exact match exists, a strict prefix resolves when it matches exactly one command at the current level (one or more characters).
+- **Arguments:** Remaining tokens are passed through as arguments and are never matched as command tokens.
+- **Ambiguous:** When multiple commands match, nothing is executed. Nebula lists all candidates and prints `Please specify the command.`
+
+Illustrative exact-match example when both `test` and `testing` are registered:
+
+```text
+test   → test
+testi  → testing
+tes    → Ambiguous (test, testing)
+```
+
+Actual ambiguous example:
+
+```text
+NEBULA> net i
+Ambiguous command:
+  network ip
+  network interfaces
+
+Please specify the command.
+```
+
+Type more characters or a full command path such as `net ip` or `network interfaces` to disambiguate.
+
+### Negation, Aliases, Plugins, and Custom Commands
+
+- `no` negates commands that explicitly support negation, such as `no mkdir workspace` and `no nebula enable`, using the same validation and confirmation flow.
+- Aliases are considered only after the registry does not resolve a top-level command. Define them with `alias <name> = <expansion>` and remove them with `no alias <name>`.
+- Approved, loaded plugin commands and Custom commands register in the same hierarchy, so they follow the same exact, prefix, and per-level resolution rules.
+- Discover commands and aliases with `custom commands`, `custom aliases`, and `custom plugins`.
+
+### Help and Completion
+
+```text
+NEBULA> help
+NEBULA> help sys in
+NEBULA> ?
+NEBULA> sys in?
+```
+
+- `help <command>` and `<prefix>?` use hierarchical resolution and show the canonical command path.
+- Tab completion suggests commands and subcommands for the current level, supports case-insensitive prefixes, negation, and alias expansion, and never executes commands.
+- Ambiguous input always lists candidates and includes `Please specify the command.`
 
 ## Installation
 
@@ -410,7 +535,7 @@ Requirements: Python 3.11 or newer.
 
 ## Features
 
-- Cisco IOS-inspired command resolution with strict prefix matching.
+- Cisco IOS-inspired command resolution with exact-match priority, case-insensitive unique prefix matching, and per-level hierarchical matching.
 - Explicit command negation using `no`.
 - Interactive shell with completion, history, and help.
 - Shell Session support.

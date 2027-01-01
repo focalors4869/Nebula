@@ -12,6 +12,7 @@ from nebula.commands.builtin.session import is_session_marker_active
 from nebula.configuration.schema import ConfigError
 from nebula.core.parser import ParseError, parse_arguments
 from nebula.core.registry import Command, CommandRegistry
+from nebula.core.resolver import format_ambiguous_message
 from nebula.execution.executor import ExecutionEngine, ExecutionSettings
 from nebula.interfaces.interactive import run_interactive_shell
 from nebula.runtime import Runtime, build_runtime
@@ -109,10 +110,7 @@ def run_native_invocation(
         resolution = resolve_cli_entry(parsed.tokens[0], runtime.registry)
         if resolution.kind is CLIResolutionKind.AMBIGUOUS:
             names = tuple(candidate.name for candidate in resolution.candidates)
-            print(
-                "Ambiguous command:\n" + "\n".join(f"  {name}" for name in names),
-                file=sys.stderr,
-            )
+            print(format_ambiguous_message(names), file=sys.stderr)
             return EXIT_USAGE_ERROR
         if resolution.candidate is not None and resolution.candidate.kind == "session":
             if len(parsed.tokens) > 1:

@@ -73,7 +73,9 @@ def test_ambiguous_command_is_never_resolved(registry):
     assert result.path == ()
     assert result.command is None
     assert result.candidates == ("show", "shutdown", "shell")
-    assert result.message == ("Ambiguous command:\n  show\n  shutdown\n  shell")
+    assert result.message == (
+        "Ambiguous command:\n  show\n  shutdown\n  shell\n\nPlease specify the command."
+    )
 
 
 def test_ambiguous_command_is_case_insensitive(registry):

@@ -66,6 +66,9 @@ def test_ambiguous_e_does_not_execute_or_enter_session(runtime, capsys, monkeypa
     assert "Ambiguous command:" in captured.err
     assert "  export" in captured.err
     assert "  enable" in captured.err
+    assert captured.err == (
+        "Ambiguous command:\n  export\n  enable\n\nPlease specify the command.\n"
+    )
 
 
 @pytest.mark.parametrize("args", [["en"], ["enable"], ["EN"]])

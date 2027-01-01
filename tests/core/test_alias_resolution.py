@@ -109,7 +109,7 @@ def test_ambiguous_alias_is_reported_without_native_fallback():
 
     assert result.status is ResolutionStatus.AMBIGUOUS
     assert result.candidates == ("ip", "ipconfig")
-    assert "Ambiguous command:" in result.message
+    assert result.message == ("Ambiguous command:\n  ip\n  ipconfig\n\nPlease specify the command.")
 
 
 def test_alias_preserves_negation_rules():

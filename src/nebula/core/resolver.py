@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -11,6 +12,15 @@ from nebula.core.parser import ParsedCommand
 from nebula.core.registry import Command, CommandRegistry
 
 NEGATION_NOT_SUPPORTED_MESSAGE = "Error: Negation is not supported for this command."
+AMBIGUOUS_COMMAND_HINT = "Please specify the command."
+
+
+def format_ambiguous_message(candidates: Sequence[str]) -> str:
+    """Format an ambiguous command message with deterministic candidates."""
+    lines = ["Ambiguous command:"]
+    lines.extend(f"  {candidate}" for candidate in candidates)
+    lines.extend(("", AMBIGUOUS_COMMAND_HINT))
+    return "\n".join(lines)
 
 
 class ResolutionStatus(StrEnum):
@@ -75,15 +85,12 @@ class CommandResolver:
                 return result
             if match.kind is AliasMatchKind.AMBIGUOUS:
                 candidates = tuple(alias.name for alias in match.candidates)
-                message = "Ambiguous command:\n" + "\n".join(
-                    f"  {candidate}" for candidate in candidates
-                )
                 return ResolutionResult(
                     status=ResolutionStatus.AMBIGUOUS,
                     negated=parsed.negated,
                     arguments=tuple(tokens[1:]),
                     candidates=candidates,
-                    message=message,
+                    message=format_ambiguous_message(candidates),
                 )
 
             alias = match.alias
@@ -134,16 +141,13 @@ class CommandResolver:
                 candidates = tuple(
                     " ".join((*resolved_path, candidate.name)) for candidate in match.candidates
                 )
-                message = "Ambiguous command:\n" + "\n".join(
-                    f"  {candidate}" for candidate in candidates
-                )
                 return ResolutionResult(
                     status=ResolutionStatus.AMBIGUOUS,
                     negated=negated,
                     path=tuple(resolved_path),
                     arguments=tuple(tokens[index:]),
                     candidates=candidates,
-                    message=message,
+                    message=format_ambiguous_message(candidates),
                 )
 
             attempted = " ".join((*resolved_path, token))
