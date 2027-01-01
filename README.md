@@ -156,6 +156,7 @@ NEBULA> network ?
   if ($LASTEXITCODE -ne 0) { throw 'Help verification failed.' }
 
   Write-Host 'Nebula installation completed successfully.'
+  nebula enable
 }
 ```
 
@@ -231,6 +232,7 @@ install_nebula() {
 }
 
 NEBULA_URL='https://github.com/focalors4869/Nebula/archive/refs/tags/v0.1.0.tar.gz' install_nebula
+nebula enable
 ```
 
 ### วิธีที่ 2: ติดตั้งด้วยตนเอง
