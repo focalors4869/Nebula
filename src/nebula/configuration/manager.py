@@ -16,6 +16,7 @@ from nebula.configuration.schema import (
     NebulaConfig,
     NebulaSettings,
     merge_aliases,
+    merge_plugins_enabled,
     merge_settings,
 )
 from nebula.core.registry import CommandRegistry
@@ -120,8 +121,7 @@ class ConfigManager:
         self._ensure_loaded()
         return self._project_layer
 
-    def load(self) -> NebulaConfig:
-        """Load and merge configuration layers atomically."""
+    def _read_layers(self) -> tuple[ConfigLayer, ConfigLayer]:
         global_layer = (
             load_config_layer(self.global_path, required=self._global_required)
             if self.global_path is not None
@@ -132,17 +132,22 @@ class ConfigManager:
             if self.project_path is not None
             else None
         ) or ConfigLayer()
+        return global_layer, project_layer
 
+    @staticmethod
+    def _merge_layers(
+        global_layer: ConfigLayer,
+        project_layer: ConfigLayer,
+    ) -> NebulaConfig:
         settings = merge_settings(global_layer.settings, project_layer.settings)
-        plugins_enabled = (
-            project_layer.plugins_enabled
-            if project_layer.plugins_enabled is not None
-            else (global_layer.plugins_enabled or ())
+        plugins_enabled = merge_plugins_enabled(
+            global_layer.plugins_enabled,
+            project_layer.plugins_enabled,
         )
         global_aliases = dict(global_layer.aliases)
         project_aliases = dict(project_layer.aliases)
         aliases = merge_aliases(global_aliases, project_aliases)
-        config = NebulaConfig(
+        return NebulaConfig(
             settings=settings,
             plugins_enabled=plugins_enabled,
             aliases=aliases,
@@ -150,10 +155,21 @@ class ConfigManager:
             project_aliases=project_aliases,
         )
 
+    def load(self) -> NebulaConfig:
+        """Load and merge configuration layers atomically."""
+        global_layer, project_layer = self._read_layers()
+        config = self._merge_layers(global_layer, project_layer)
         self._global_layer = global_layer
         self._project_layer = project_layer
         self._config = config
         self._loaded = True
+        return config
+
+    def validate(self) -> NebulaConfig:
+        """Validate current configuration files and alias rules without mutating state."""
+        global_layer, project_layer = self._read_layers()
+        config = self._merge_layers(global_layer, project_layer)
+        self._build_alias_manager_for_config(config)
         return config
 
     def execution_settings(self) -> ExecutionSettings:
@@ -171,7 +187,14 @@ class ConfigManager:
         registry: CommandRegistry | None = None,
     ) -> AliasManager:
         """Validate and build an AliasManager from resolved configuration."""
-        config = self.config
+        return self._build_alias_manager_for_config(self.config, registry=registry)
+
+    def _build_alias_manager_for_config(
+        self,
+        config: NebulaConfig,
+        *,
+        registry: CommandRegistry | None = None,
+    ) -> AliasManager:
         manager = AliasManager(
             registry=registry if registry is not None else self._registry,
             protected_names=self._protected_commands,

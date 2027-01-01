@@ -10,7 +10,7 @@ from nebula.core.completion import CompletionProvider
 from nebula.core.registry import CommandMetadata
 
 PLUGIN_API_VERSION = "1"
-RESERVED_PLUGIN_COMMAND_NAMES = frozenset({"no", "help", "exit", "alias"})
+RESERVED_PLUGIN_COMMAND_NAMES = frozenset({"no", "help", "exit", "alias", "nebula"})
 
 
 class PluginError(ValueError):

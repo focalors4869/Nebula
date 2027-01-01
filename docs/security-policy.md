@@ -6,8 +6,9 @@ as enforced until the corresponding phase is implemented and tested.
 
 ## Execution Policy
 
-Status: **implemented for registered and native commands (Phase 3)**; alias
-and plugin bypass protections will be enforced when those features are added.
+Status: **implemented (Phases 3–7)**. Alias and plugin execution must pass
+through the same validation, risk classification, preview, and confirmation
+flow as other commands. These protections are implemented and tested.
 
 - Never execute ambiguous commands (implemented).
 - Never use `shell=True` for raw user input (implemented; subprocesses always
@@ -49,14 +50,16 @@ Status: **implemented (Phase 3)**.
 
 - Dangerous commands must ask for confirmation.
 - Unknown registered commands and unknown native commands require confirmation
-  under the default conservative policy (`confirm`; `allow` and `deny` are
-  available programmatically and will be configurable via YAML in Phase 5).
+  under the default conservative policy (`confirm`). `allow`, `confirm`, and
+  `deny` policies are supported through the configuration system, subject to
+  global and project policy precedence and security restrictions.
 - The default answer is No; pressing Enter cancels the operation. EOF and
   Ctrl+C at the prompt are treated as No.
 - Aliases and plugins cannot bypass confirmation. Aliases expand to the target
   command before validation and confirmation, so the same security policy
   applies; alias expansions may not start with `no` (implemented Phase 5).
-  Plugin bypass protection is enforced when plugins are added in Phase 6.
+  Plugin commands pass through the same validation, risk classification,
+  preview, and confirmation flow as other commands.
 
 ## History Security
 
@@ -92,16 +95,20 @@ Status: **implemented (Phase 6)**.
 - Plugins are discovered only from approved directories (project `plugins/`
   and the global plugin directory); entry points must resolve inside the
   plugin directory and be `.py` files.
-- Newly discovered plugins require explicit approval/enablement
-  (`plugins.enabled` in configuration or `PluginManager.approve`) before any
-  plugin code is executed; unapproved plugins remain `pending_approval`.
+- Newly discovered plugins require explicit approval/enablement via global
+  configuration `plugins.enabled` or `PluginManager.approve` before any plugin
+  code is executed; project configuration can only narrow the approved list and
+  cannot self-approve project plugins. Unapproved plugins remain
+  `pending_approval` and are never executed.
+- Duplicate plugin names discovered across directories fail all duplicates
+  rather than selecting one plugin source.
 - Strict manifest validation rejects unknown/missing fields, duplicate keys,
   invalid types, path traversal, unsupported OS values, and incompatible API
   versions.
 - Plugins cannot silently overwrite built-in or existing commands; duplicate
   or conflicting command paths fail that plugin without modifying existing
-  commands. Reserved shell command names (`no`, `help`, `exit`, `alias`) are
-  rejected.
+  commands. Reserved shell command names (`no`, `help`, `exit`, `alias`,
+  `nebula`) are rejected, including subcommands in the `nebula` namespace.
 - Plugin load failures are isolated per plugin and recorded; other plugins and
   Nebula continue working.
 - Plugin permissions/capabilities are metadata only. Python plugins run with
@@ -126,9 +133,14 @@ Status: **implemented (Phase 5)**.
   cannot override protected built-in/registered commands.
 - Alias expansion preserves arguments, does not bypass negation rules, and
   cannot contain `no` as the expansion prefix or target reserved shell
-  commands.
+  commands. The `nebula` namespace is reserved from both alias names and
+  alias expansion targets; exact or unique-prefix expansion targets resolving
+  to the reserved namespace are rejected, while ambiguous prefixes follow
+  normal ambiguity reporting.
 - Project configuration may override allowed global settings but cannot
-  silently replace protected commands.
+  silently replace protected commands. Project configuration cannot relax
+  `unknown_native_policy` below the global/default policy (it may only match or
+  tighten it) and cannot add new plugin approvals.
 
 ## Built-in Command Safety (Phase 7)
 
@@ -153,7 +165,37 @@ Status: **implemented (Phase 7)**.
   (only the variable name), and sensitive assignments are masked in previews
   and history.
 
-## Current Implementation Scope (Phases 1–8)
+## Shell Session Security
+
+Status: **implemented (Shell Session feature)**.
+
+- The existing process running `nebula enable` (or accepted prefix such as
+  `nebula en`) becomes the session process; no nested session child process
+  is spawned.
+- Recursive session entry is blocked by in-process `SessionControl` state
+  shared by the runtime's built-in command handlers and `InteractiveShell`
+  (which requires explicit shared ownership and rejects mismatched runtime
+  ownership),
+  plus an advisory process-local environment marker
+  (`_NEBULA_INTERNAL_SESSION_ACTIVE`). The marker is inherited by child
+  processes and restored when the session ends, but it is only one defense
+  measure for recursive sessions, not a trusted security boundary. Session
+  state inside the process is authoritative; modifying or deleting the
+  marker inside the session does not bypass active-session checks.
+- `no nebula enable` / `no nebula en` signals exit through the same shared
+  `SessionControl` instance; `exit`, EOF/Ctrl+D, and Ctrl+C retain their
+  existing interactive-shell behavior.
+- Native CLI matching considers registered root commands and session
+  commands together. Ambiguous prefixes such as `nebula e` (`export` vs
+  `enable`) are rejected with exit code 2 and are never executed or passed
+  through to native commands. Ambiguous or unknown subcommands under
+  `nebula` never fall through to native pass-through.
+- Shell built-ins such as `cd` and `export` execute in the session process;
+  `cd` changes only that process's working directory and does not modify the
+  parent native shell's working directory.
+- The `nebula` namespace is reserved from aliases and plugins.
+
+## Current Implementation Scope (Phases 1–9)
 
 Phase 1 implements `--version`, `--help`, usage errors, and OS detection.
 Phase 2 implements tokenization, parsing, command matching, registration, and
@@ -170,3 +212,10 @@ Phase 7 implements OS adapters and all seven built-in command categories with
 explicit safety rules and metadata.
 Phase 8 validates cross-platform behavior on Windows and Linux and adds
 path-handling, non-TTY, platform-selection, and adapter hardening tests.
+Phase 9 implements local packaging artifacts and release documentation; nothing
+has been published. The final engineering audit (docs/audit-report.md) adds
+bounded process-timeout output collection, global-only plugin approval and
+policy strictness precedence, duplicate-name rejection, and target validation
+hardening. The subsequent Shell Session feature adds `nebula enable`,
+session exit via `no nebula enable`, combined CLI ambiguity handling, shared
+session state ownership, and advisory marker lifecycle tests.

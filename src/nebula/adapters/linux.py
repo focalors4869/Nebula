@@ -153,3 +153,25 @@ class LinuxAdapter(OSAdapter):
 
     def terminate_process(self, pid: int) -> str:
         return self._run_first_available([("kill", str(pid))])
+
+    def get_route_table(self) -> str:
+        return self._run_first_available([("ip", "route"), ("route", "-n")])
+
+    def get_wifi_status(self) -> str:
+        return self._run_first_available([("nmcli", "device", "wifi"), ("iwconfig",)])
+
+    def get_services(self) -> str:
+        return self._run_first_available(
+            [
+                ("systemctl", "list-units", "--type=service", "--no-pager"),
+                ("service", "--status-all"),
+            ]
+        )
+
+    def get_system_logs(self) -> str:
+        return self._run_first_available(
+            [
+                ("journalctl", "-n", "20", "--no-pager"),
+                ("tail", "-n", "20", "/var/log/syslog"),
+            ]
+        )

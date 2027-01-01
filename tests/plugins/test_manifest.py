@@ -112,6 +112,8 @@ def test_missing_required_field_is_rejected(tmp_path, field):
         ("commands", [""]),
         ("commands", ["hello", "HELLO"]),
         ("commands", ["help"]),
+        ("commands", ["nebula"]),
+        ("commands", ["nebula enable"]),
         ("dependencies", "dep"),
         ("dependencies", ["bad dep"]),
         ("permissions", "network"),

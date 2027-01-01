@@ -93,6 +93,37 @@ def register(context: BuiltinContext) -> None:
             return usage_error("network connections")
         return f"{adapter.get_network_connections()}\n"
 
+    def route_handler(*args: str) -> object:
+        if args:
+            return usage_error("network route")
+        return f"{adapter.get_route_table()}\n"
+
+    def resolve_handler(*args: str) -> object:
+        if len(args) != 1:
+            return usage_error("network resolve <host>")
+        host = args[0]
+        validation_error = validate_target(host)
+        if validation_error is not None:
+            return CommandResult(exit_code=1, stderr=f"Error: {validation_error}\n")
+        try:
+            infos = socket.getaddrinfo(host, None)
+        except OSError as exc:
+            return CommandResult(
+                exit_code=1,
+                stderr=f"Error: Host resolution failed for {host}: {exc}\n",
+            )
+        addresses = sorted({info[4][0] for info in infos})
+        return (
+            f"Host: {host}\nAddresses:\n"
+            + "\n".join(f"  {address}" for address in addresses)
+            + "\n"
+        )
+
+    def wifi_handler(*args: str) -> object:
+        if args:
+            return usage_error("network wifi")
+        return f"{adapter.get_wifi_status()}\n"
+
     registry.register(
         "network ip",
         ip_handler,
@@ -177,5 +208,42 @@ def register(context: BuiltinContext) -> None:
             arguments=("none",),
             examples=("network connections",),
             expected_output="Active network connection listings.",
+        ),
+    )
+    registry.register(
+        "network route",
+        route_handler,
+        make_metadata(
+            "Display the system routing table.",
+            "network route",
+            risk_level=RiskLevel.SAFE,
+            arguments=("none",),
+            examples=("network route",),
+            expected_output="Routing table entries from the operating system.",
+        ),
+    )
+    registry.register(
+        "network resolve",
+        resolve_handler,
+        make_metadata(
+            "Resolve a hostname to IP addresses.",
+            "network resolve <host>",
+            risk_level=RiskLevel.SAFE,
+            arguments=("host - hostname or IP address to resolve",),
+            required_arguments=("host",),
+            examples=("network resolve localhost", "network resolve example.com"),
+            expected_output="Resolved hostname and IP address list.",
+        ),
+    )
+    registry.register(
+        "network wifi",
+        wifi_handler,
+        make_metadata(
+            "Display Wi-Fi interface/status information.",
+            "network wifi",
+            risk_level=RiskLevel.SAFE,
+            arguments=("none",),
+            examples=("network wifi",),
+            expected_output="Wi-Fi interface or wireless status details.",
         ),
     )

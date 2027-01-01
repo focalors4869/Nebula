@@ -4,6 +4,7 @@ from prompt_toolkit.completion import CompleteEvent
 from prompt_toolkit.document import Document
 from prompt_toolkit.history import InMemoryHistory
 
+from nebula.commands.builtin.context import SessionControl
 from nebula.core.completion import CompletionEngine
 from nebula.core.registry import CommandMetadata, CommandRegistry
 from nebula.interfaces.interactive import (
@@ -42,8 +43,12 @@ def run_shell(registry=None, lines=(), colors=False, **kwargs):
     stdout = StringIO()
     stderr = StringIO()
     reader = FakeReader(lines)
+    session_control = kwargs.pop("session_control", None)
+    if session_control is None:
+        session_control = SessionControl()
     shell = InteractiveShell(
         registry=registry,
+        session_control=session_control,
         read_line=reader,
         stdout=stdout,
         stderr=stderr,
@@ -441,6 +446,7 @@ def test_non_tty_fallback_reads_lines_and_exits(monkeypatch):
     monkeypatch.setattr("sys.stdout", _io.StringIO())
     shell = InteractiveShell(
         registry=registry,
+        session_control=SessionControl(),
         stdout=stdout,
         stderr=stderr,
         colors=False,
@@ -453,3 +459,19 @@ def test_non_tty_fallback_reads_lines_and_exits(monkeypatch):
     assert "Available commands:" in stdout.getvalue()
     assert "show" in stdout.getvalue()
     assert stderr.getvalue() == ""
+
+
+def test_interactive_shell_reports_unsupported_platform(monkeypatch, capsys):
+    from nebula.interfaces.interactive import run_interactive_shell
+    from nebula.utils.platform import UnsupportedPlatformError
+
+    def fail_adapter(*args, **kwargs):
+        raise UnsupportedPlatformError("Unsupported operating system: freebsd")
+
+    monkeypatch.setattr("nebula.runtime.create_adapter", fail_adapter)
+
+    exit_code = run_interactive_shell()
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert "Unsupported operating system: freebsd" in captured.err

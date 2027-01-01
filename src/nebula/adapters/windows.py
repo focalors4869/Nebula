@@ -95,3 +95,17 @@ class WindowsAdapter(OSAdapter):
 
     def terminate_process(self, pid: int) -> str:
         return self._run_first_available([("taskkill", "/PID", str(pid))])
+
+    def get_route_table(self) -> str:
+        return self._run_first_available([("route", "print")])
+
+    def get_wifi_status(self) -> str:
+        return self._run_first_available([("netsh", "wlan", "show", "interfaces")])
+
+    def get_services(self) -> str:
+        return self._run_first_available([("sc", "query", "type=", "service", "state=", "all")])
+
+    def get_system_logs(self) -> str:
+        return self._run_first_available(
+            [("wevtutil", "qe", "System", "/c:20", "/rd:true", "/f:text")]
+        )

@@ -9,6 +9,7 @@ from pathlib import Path
 from nebula.adapters import OSAdapter, create_adapter
 from nebula.commands.aliases.manager import AliasManager
 from nebula.commands.builtin import BuiltinContext, register_builtin_commands
+from nebula.commands.builtin.context import SessionControl
 from nebula.configuration.manager import ConfigManager
 from nebula.core.registry import CommandRegistry
 from nebula.execution.executor import ExecutionSettings
@@ -27,6 +28,7 @@ class Runtime:
     plugin_manager: PluginManager
     adapter: OSAdapter
     builtin_context: BuiltinContext
+    session_control: SessionControl
 
 
 def build_runtime(
@@ -42,10 +44,13 @@ def build_runtime(
     settings = config_manager.execution_settings()
 
     adapter = create_adapter(timeout=settings.timeout)
+    session_control = SessionControl()
     builtin_context = BuiltinContext(
         registry=registry,
         adapter=adapter,
         timeout=settings.timeout,
+        config_manager=config_manager,
+        session_control=session_control,
     )
     register_builtin_commands(builtin_context)
 
@@ -72,4 +77,5 @@ def build_runtime(
         plugin_manager=plugin_manager,
         adapter=adapter,
         builtin_context=builtin_context,
+        session_control=session_control,
     )

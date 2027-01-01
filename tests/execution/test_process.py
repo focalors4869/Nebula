@@ -192,3 +192,19 @@ def test_working_directory_with_spaces_is_supported(tmp_path):
 
     assert result.returncode == 0
     assert Path(result.stdout.strip()).resolve() == spaced_dir.resolve()
+
+
+def test_timeout_does_not_hang_when_grandchild_keeps_pipes_open():
+    child_code = (
+        "import subprocess, sys, time; "
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(4)']); "
+        "time.sleep(30)"
+    )
+    started = time.monotonic()
+
+    result = run_process([sys.executable, "-c", child_code], timeout=0.2)
+    elapsed = time.monotonic() - started
+
+    assert result.timed_out is True
+    assert result.returncode != 0
+    assert elapsed < 3.0

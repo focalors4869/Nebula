@@ -196,11 +196,22 @@ def validate_config_data(
     )
 
 
+_POLICY_STRICTNESS = {
+    UnknownNativePolicy.ALLOW: 0,
+    UnknownNativePolicy.CONFIRM: 1,
+    UnknownNativePolicy.DENY: 2,
+}
+
+
 def merge_settings(
     global_settings: SettingsLayer,
     project_settings: SettingsLayer,
 ) -> NebulaSettings:
-    """Resolve settings with precedence: defaults -> global -> project."""
+    """Resolve settings with precedence: defaults -> global -> project.
+
+    Project settings may not relax ``unknown_native_policy`` to a less
+    restrictive level; they may only match or tighten the global/default policy.
+    """
     defaults = NebulaSettings()
 
     def pick(name: str, default: object) -> object:
@@ -212,12 +223,42 @@ def merge_settings(
             return global_value
         return default
 
+    base_policy = (
+        global_settings.unknown_native_policy
+        if global_settings.unknown_native_policy is not None
+        else defaults.unknown_native_policy
+    )
+    project_policy = project_settings.unknown_native_policy
+    if (
+        project_policy is None
+        or _POLICY_STRICTNESS[project_policy] < _POLICY_STRICTNESS[base_policy]
+    ):
+        policy = base_policy
+    else:
+        policy = project_policy
+
     return NebulaSettings(
         timeout=float(pick("timeout", defaults.timeout)),
         colors=bool(pick("colors", defaults.colors)),
         preview=bool(pick("preview", defaults.preview)),
-        unknown_native_policy=pick("unknown_native_policy", defaults.unknown_native_policy),
+        unknown_native_policy=policy,
     )
+
+
+def merge_plugins_enabled(
+    global_enabled: tuple[str, ...] | None,
+    project_enabled: tuple[str, ...] | None,
+) -> tuple[str, ...]:
+    """Merge plugin enablement so project config can only narrow global approvals.
+
+    Only the global configuration (or explicit ``PluginManager.approve`` calls)
+    can approve plugin names; project configuration cannot add new approvals.
+    """
+    approved = tuple(global_enabled or ())
+    if project_enabled is None:
+        return approved
+    approved_names = {name.lower() for name in approved}
+    return tuple(name for name in project_enabled if name.lower() in approved_names)
 
 
 def merge_aliases(

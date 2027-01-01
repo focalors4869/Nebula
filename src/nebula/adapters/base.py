@@ -152,6 +152,18 @@ class OSAdapter(ABC):
     @abstractmethod
     def terminate_process(self, pid: int) -> str: ...
 
+    def get_route_table(self) -> str:
+        raise ProcessExecutionError(f"Route table is not supported on {self.os.value}.")
+
+    def get_wifi_status(self) -> str:
+        raise ProcessExecutionError(f"Wi-Fi status is not supported on {self.os.value}.")
+
+    def get_services(self) -> str:
+        raise ProcessExecutionError(f"Service listing is not supported on {self.os.value}.")
+
+    def get_system_logs(self) -> str:
+        raise ProcessExecutionError(f"System logs are not supported on {self.os.value}.")
+
     def get_system_info(self) -> str:
         return "\n".join(
             [

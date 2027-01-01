@@ -1,6 +1,7 @@
 from stub_adapter import StubAdapter, walk_commands
 
 from nebula.commands.builtin import BuiltinContext, register_builtin_commands
+from nebula.commands.builtin.context import SessionControl
 from nebula.core.registry import CommandRegistry
 from nebula.security.risk import RiskLevel
 
@@ -12,17 +13,25 @@ EXPECTED_COMMAND_PATHS = {
     "network traceroute",
     "network arp",
     "network connections",
+    "network route",
+    "network resolve",
+    "network wifi",
     "system info",
     "system cpu",
     "system memory",
     "system disk",
     "system uptime",
+    "system services",
+    "system logs",
     "file list",
     "file cd",
     "file mkdir",
     "file copy",
     "file move",
     "file delete",
+    "file find",
+    "file hash",
+    "file tree",
     "mkdir",
     "process list",
     "process info",
@@ -45,6 +54,8 @@ EXPECTED_COMMAND_PATHS = {
     "custom commands",
     "custom aliases",
     "custom plugins",
+    "config show",
+    "config validate",
     "cd",
     "export",
     "set",
@@ -57,6 +68,7 @@ def build_registry():
         registry=registry,
         adapter=StubAdapter(),
         timeout=5.0,
+        session_control=SessionControl(),
     )
     register_builtin_commands(context)
     return registry

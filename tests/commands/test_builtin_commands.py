@@ -372,3 +372,14 @@ def test_environment_commands_validate_arguments():
     assert "expected NAME=VALUE" in stderr.getvalue()
     assert missing_arg.exit_code != 0
     assert "Missing required argument(s): NAME=VALUE" in stderr.getvalue()
+
+
+def test_network_target_rejects_option_like_prefixes():
+    engine, _, stderr, _, _ = build_builtin_engine()
+
+    dash = engine.execute_line("network dns -bad")
+    slash = engine.execute_line("network ping /bad")
+
+    assert dash.exit_code != 0
+    assert slash.exit_code != 0
+    assert "must not start with '-' or '/'" in stderr.getvalue()

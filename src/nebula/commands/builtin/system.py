@@ -37,6 +37,22 @@ def register(context: BuiltinContext) -> None:
             return usage_error("system uptime")
         return f"{adapter.get_uptime()}\n"
 
+    def services_handler(*args: str) -> object:
+        if args:
+            return usage_error("system services")
+        return f"{adapter.get_services()}\n"
+
+    def logs_handler(*args: str) -> object:
+        if args:
+            return usage_error("system logs")
+        output = adapter.get_system_logs()
+        lines = output.splitlines()
+        if len(lines) > 40:
+            lines = lines[-40:]
+        if not lines:
+            return "(no log entries)\n"
+        return "\n".join(lines) + "\n"
+
     registry.register(
         "system info",
         info_handler,
@@ -95,5 +111,29 @@ def register(context: BuiltinContext) -> None:
             arguments=("none",),
             examples=("system uptime",),
             expected_output="System uptime duration.",
+        ),
+    )
+    registry.register(
+        "system services",
+        services_handler,
+        make_metadata(
+            "List system services.",
+            "system services",
+            risk_level=RiskLevel.SAFE,
+            arguments=("none",),
+            examples=("system services",),
+            expected_output="System service status listing.",
+        ),
+    )
+    registry.register(
+        "system logs",
+        logs_handler,
+        make_metadata(
+            "Display recent system log entries.",
+            "system logs",
+            risk_level=RiskLevel.SAFE,
+            arguments=("none",),
+            examples=("system logs",),
+            expected_output="Recent system log entries (bounded output).",
         ),
     )

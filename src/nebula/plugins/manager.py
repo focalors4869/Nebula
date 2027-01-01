@@ -145,20 +145,24 @@ class PluginManager:
             for issue in issues
         ]
 
-        candidates: dict[str, PluginManifest] = {}
+        manifests_by_name: dict[str, list[PluginManifest]] = {}
         for manifest in manifests:
-            key = manifest.name.lower()
-            if key in candidates:
-                results.append(
-                    PluginLoadResult(
-                        name=manifest.name,
-                        directory=manifest.directory,
-                        status=PluginStatus.ERROR,
-                        message="Duplicate plugin name discovered",
+            manifests_by_name.setdefault(manifest.name.lower(), []).append(manifest)
+
+        candidates: dict[str, PluginManifest] = {}
+        for key, matching in manifests_by_name.items():
+            if len(matching) > 1:
+                for manifest in matching:
+                    results.append(
+                        PluginLoadResult(
+                            name=manifest.name,
+                            directory=manifest.directory,
+                            status=PluginStatus.ERROR,
+                            message="Duplicate plugin name discovered",
+                        )
                     )
-                )
                 continue
-            candidates[key] = manifest
+            candidates[key] = matching[0]
 
         eligible: dict[str, PluginManifest] = {}
         for key, manifest in candidates.items():

@@ -54,6 +54,19 @@ ANSI_GREEN = "\x1b[32m"
 ANSI_YELLOW = "\x1b[33m"
 
 
+def _write_stream_text(stream: TextIO, text: str) -> None:
+    """Write text, escaping only unencodable characters if the stream rejects them."""
+    try:
+        stream.write(text)
+    except UnicodeEncodeError:
+        encoding = getattr(stream, "encoding", None) or "utf-8"
+        try:
+            safe_text = text.encode(encoding, errors="backslashreplace").decode(encoding)
+        except LookupError:
+            safe_text = text.encode("ascii", errors="backslashreplace").decode("ascii")
+        stream.write(safe_text)
+
+
 @dataclass(frozen=True)
 class ExecutionSettings:
     """Configurable execution behavior."""
@@ -138,11 +151,11 @@ class ExecutionEngine:
 
     def _write_out(self, text: str) -> None:
         stream = self._stdout if self._stdout is not None else sys.stdout
-        stream.write(text)
+        _write_stream_text(stream, text)
 
     def _write_err(self, text: str) -> None:
         stream = self._stderr if self._stderr is not None else sys.stderr
-        stream.write(self._style(text, ANSI_RED))
+        _write_stream_text(stream, self._style(text, ANSI_RED))
 
     def _confirm_action(self, warning: str) -> bool:
         if self._confirm is not None:

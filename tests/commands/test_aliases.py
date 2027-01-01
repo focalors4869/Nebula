@@ -8,7 +8,9 @@ from nebula.commands.aliases.manager import (
     AliasScope,
     AliasValidationError,
 )
+from nebula.core.parser import parse_command_line
 from nebula.core.registry import CommandRegistry
+from nebula.core.resolver import CommandResolver, ResolutionStatus
 
 
 def dummy_handler(*args):
@@ -107,7 +109,7 @@ def test_invalid_alias_names_are_rejected(name):
         manager.set_alias(name, "network ip")
 
 
-@pytest.mark.parametrize("name", ["no", "help", "exit", "alias"])
+@pytest.mark.parametrize("name", ["no", "help", "exit", "alias", "nebula"])
 def test_reserved_alias_names_are_rejected(name):
     manager = AliasManager()
 
@@ -140,6 +142,8 @@ def test_alias_cannot_collide_with_extra_protected_names():
         "help",
         "exit",
         "alias",
+        "nebula",
+        "nebula enable",
         "file list | more",
         'file "unterminated',
     ],
@@ -196,3 +200,52 @@ def test_remove_alias():
     assert manager.remove_alias("IP") is True
     assert manager.remove_alias("ip") is False
     assert manager.list_aliases() == ()
+
+
+def make_alias_registry():
+    registry = CommandRegistry()
+    registry.register("nebula enable", dummy_handler)
+    registry.register("network ip", dummy_handler)
+    registry.register("export", dummy_handler)
+    return registry
+
+
+@pytest.mark.parametrize("expansion", ["nebula enable", "NEBULA ENABLE"])
+def test_alias_expansion_rejects_exact_reserved_namespace_target(expansion):
+    manager = AliasManager(registry=make_alias_registry())
+
+    with pytest.raises(AliasValidationError, match="reserved command"):
+        manager.set_alias("x", expansion)
+
+
+@pytest.mark.parametrize("expansion", ["nebu enable", "neb enable", "nebu", "NEBU ENABLE"])
+def test_alias_expansion_rejects_unique_prefix_of_reserved_namespace(expansion):
+    manager = AliasManager(registry=make_alias_registry())
+
+    with pytest.raises(AliasValidationError, match="reserved command"):
+        manager.set_alias("x", expansion)
+
+
+@pytest.mark.parametrize("expansion", ["ne enable", "n enable"])
+def test_alias_expansion_allows_ambiguous_reserved_prefix(expansion):
+    registry = make_alias_registry()
+    manager = AliasManager(registry=registry)
+
+    alias = manager.set_alias("x", expansion)
+    result = CommandResolver(registry, manager).resolve(parse_command_line("x"))
+
+    assert alias.tokens == tuple(expansion.split())
+    assert result.status is ResolutionStatus.AMBIGUOUS
+    assert set(result.candidates) == {"nebula", "network"}
+
+
+def test_alias_expansion_allows_non_reserved_prefix_target():
+    registry = make_alias_registry()
+    manager = AliasManager(registry=registry)
+
+    alias = manager.set_alias("ip", "net ip")
+    result = CommandResolver(registry, manager).resolve(parse_command_line("ip"))
+
+    assert alias.tokens == ("net", "ip")
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.path == ("network", "ip")

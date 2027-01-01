@@ -1,6 +1,7 @@
 from io import StringIO
 
 from nebula.commands.builtin import BuiltinContext, register_builtin_commands
+from nebula.commands.builtin.context import SessionControl
 from nebula.core.registry import CommandRegistry
 from nebula.execution.executor import ExecutionEngine
 
@@ -24,6 +25,12 @@ class StubAdapter:
     def get_network_connections(self):
         return "connections"
 
+    def get_route_table(self):
+        return "route-table"
+
+    def get_wifi_status(self):
+        return "wifi-status"
+
     def get_open_ports(self):
         return "ports"
 
@@ -35,6 +42,12 @@ class StubAdapter:
 
     def get_uptime(self):
         return "uptime-info"
+
+    def get_services(self):
+        return "services-info"
+
+    def get_system_logs(self):
+        return "logs-info"
 
     def get_system_info(self):
         return "system-info"
@@ -77,6 +90,7 @@ def build_builtin_engine(stub=None, confirm=None):
         registry=registry,
         adapter=stub,
         timeout=5.0,
+        session_control=SessionControl(),
     )
     register_builtin_commands(context)
     stdout = StringIO()

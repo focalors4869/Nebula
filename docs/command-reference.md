@@ -22,6 +22,7 @@ Prints usage information and exits with code 0.
 $ nebula --help
 usage: nebula [--version] [--help]
        nebula [command [arguments...]]
+       nebula enable
 
 Nebula - Cross-platform CLI command interpreter.
 
@@ -29,7 +30,9 @@ options:
   -h, --help      Show this help message and exit
   -V, --version   Show version information and exit
 
-Without arguments, Nebula enters the interactive shell (available from Phase 4).
+Without arguments, Nebula enters the interactive shell.
+Use 'nebula enable' to enter the interactive shell and 'no nebula enable'
+or 'exit' to leave it.
 ```
 
 ### `nebula [command [arguments...]]`
@@ -69,9 +72,31 @@ Behavior:
   characters passed through argv are passed literally to the executable.
 - Missing executables produce `Error: Executable not found: <name>` and exit
   code 127. Programs are never installed automatically.
-- Process timeout defaults to 30 seconds (configurable in code for Phase 3;
-  YAML configuration is planned for Phase 5). Timeouts exit with code 124 and
-  report `Error: Command timed out after <seconds> seconds.`
+- Process timeout defaults to 30 seconds and is configurable via
+  `settings.timeout` in YAML configuration. Timeouts exit with code 124 and
+  report `Error: Command timed out after <seconds> seconds.` Output collection
+  after termination is bounded; child processes spawned by a command are not
+  terminated (process-tree handling is not implemented).
+
+### Shell Session CLI
+
+- `nebula enable` — enter the interactive shell in the existing process
+  (SAFE). Prefix form `nebula en` is accepted using the same exact-match
+  priority and strict prefix matching as other commands. Extra arguments
+  return exit code 2 with `Usage: nebula enable`.
+- The native CLI matches the first token against registered root commands
+  and session commands together. `nebula e` is ambiguous between `export`
+  and `enable`, prints an ambiguity error, and exits with code 2 without
+  executing a command or entering a session. `nebula export ...` remains the
+  registered command and `nebula en` enters the session; unknown tokens may
+  still use native pass-through.
+- A nested `nebula enable` is rejected when a session is already active
+  (in-process session state or active inherited marker), returning exit
+  code 1 with an "already active" error instead of spawning another shell.
+- Inside a session, `nebula enable` (and `nebula en`) is rejected with
+  "Nebula interactive shell is already active. Use 'no nebula enable' or
+  'exit' to leave." The session process is not replaced or spawned as a
+  child.
 
 ### Unknown CLI arguments
 
@@ -108,6 +133,10 @@ Run `nebula` without arguments to enter the interactive shell with the
   ambiguous prefixes, or command info for a resolved command. Quoted `?` is
   treated as a literal argument, not help.
 - `exit` — exit the interactive shell (arguments are rejected).
+- `nebula enable` / `nebula en` — rejected while the session is active with
+  an "already active" error; never opens a nested session.
+- `no nebula enable` / `no nebula en` — request exit from the active
+  interactive session (negation support is declared on `nebula enable`).
 - Ctrl+C — cancel the current input line and continue.
 - Ctrl+D / EOF — exit the shell.
 
@@ -163,6 +192,17 @@ aliases:
 Unknown keys, duplicate keys, wrong types, non-positive timeout values, and
 invalid policy values produce clear configuration errors.
 
+Security precedence:
+
+- Project configuration may override allowed settings, but cannot relax
+  `unknown_native_policy` below the global/default policy; it may only match or
+  tighten it (`allow` < `confirm` < `deny`).
+- Global `plugins.enabled` (or `PluginManager.approve`) is the explicit plugin
+  approval list. Project `plugins.enabled` can only narrow the globally
+  approved names and cannot self-approve plugins.
+- Project configuration may override aliases for allowed commands but cannot
+  override protected registered/built-in commands.
+
 ### Alias management
 
 Interactive shell commands:
@@ -183,7 +223,8 @@ Alias rules:
   declare negation support.
 - Circular aliases, duplicate aliases, invalid names/expansions, aliases that
   start with `no`, and aliases colliding with protected commands (`no`, `help`,
-  `exit`, `alias`, registered commands) are rejected.
+  `exit`, `alias`, `nebula`, registered commands) are rejected. Alias
+  expansions also cannot target the reserved `nebula` namespace.
 - Tab completion suggests alias names and resolves alias targets for command
   and argument completion.
 
@@ -195,13 +236,15 @@ Alias rules:
 - Each plugin directory contains `plugin.yaml` (or `plugin.yml` /
   `manifest.yaml` / `manifest.yml`) and a Python entry module (`plugin.py`
   by default).
-- A plugin is only loaded after explicit approval: list its name under
-  `plugins.enabled` in configuration (or call `PluginManager.approve`).
-  Unapproved discovered plugins remain pending and are not executed.
+- A plugin is only loaded after explicit approval via global configuration
+  `plugins.enabled` (or call `PluginManager.approve`); project configuration
+  can only narrow the globally approved list. Unapproved discovered plugins
+  remain pending and are not executed. Duplicate plugin names cause all
+  duplicates to be rejected.
 - Plugin metadata validation covers API compatibility (`api_version`),
   supported OS, command declarations, dependencies, permissions, duplicate
-  plugin names, duplicate/conflicting command paths, reserved command names,
-  and protected built-in commands.
+  plugin names, duplicate/conflicting command paths, reserved command names
+  (`no`, `help`, `exit`, `alias`, `nebula`), and protected built-in commands.
 - Plugin load failures are recorded per plugin and isolated; other plugins and
   Nebula continue.
 - See [plugin-development.md](plugin-development.md) for the manifest schema
@@ -229,6 +272,13 @@ declare it — among built-ins, only `mkdir` and `file mkdir`.
   `network arp`.
 - `network connections` — Display active connections. Arguments: none. Example:
   `network connections`.
+- `network route` — Display the system routing table. Arguments: none. Example:
+  `network route`.
+- `network resolve <host>` — Resolve a hostname to IP addresses. Arguments:
+  `host` (required, validated like other network targets). Example:
+  `network resolve example.com`.
+- `network wifi` — Display Wi-Fi interface/status information. Arguments: none.
+  Example: `network wifi`.
 
 ### System (risk: SAFE, negation: no)
 
@@ -242,6 +292,10 @@ declare it — among built-ins, only `mkdir` and `file mkdir`.
   directory). Arguments: optional `path`. Example: `system disk .`.
 - `system uptime` — Display system uptime. Arguments: none. Example:
   `system uptime`.
+- `system services` — List system services. Arguments: none. Example:
+  `system services`.
+- `system logs` — Display recent system log entries (bounded output). Arguments:
+  none. Example: `system logs`.
 
 ### File
 
@@ -265,6 +319,17 @@ declare it — among built-ins, only `mkdir` and `file mkdir`.
 - `file delete <path>` — Delete a single file (DANGEROUS, requires
   confirmation, negation: no). Arguments: `path` (required). Refuses
   directories. Example: `file delete temporary.log`.
+- `file find <pattern> [path]` — Recursively find files/directories by
+  shell-style name pattern (SAFE, negation: no). Arguments: `pattern`
+  (required), optional `path` (default current directory). Does not follow
+  directory symlinks and bounds output at 1000 matches. Example:
+  `file find "*.py" src`.
+- `file hash <path> [algorithm]` — Compute a file hash (SAFE, negation: no).
+  Arguments: `path` (required), optional algorithm `md5`, `sha1`, `sha256`, or
+  `sha512` (default `sha256`). Example: `file hash archive.zip sha512`.
+- `file tree [path]` — Display a recursive directory tree (SAFE, negation: no).
+  Arguments: optional `path` (default current directory). Does not follow
+  directory symlinks and bounds output at 1000 entries. Example: `file tree src`.
 
 ### Process
 
@@ -316,6 +381,27 @@ Python wrapper commands use the current Nebula interpreter executable. Example:
 - `custom plugins` — Show plugin discovery/load statuses. Arguments: none.
   Example: `custom plugins`.
 
+### Configuration (risk: SAFE, negation: no)
+
+- `config show` — Display discovered global/project config paths, effective
+  settings, enabled plugins, and configured aliases. Arguments: none. Example:
+  `config show`.
+- `config validate` — Re-read and validate the current configuration files,
+  including schema and alias definitions, without changing loaded runtime
+  state. Arguments: none. Example: `config validate`.
+
+### Shell Session command
+
+- `nebula enable` — Enter the Nebula interactive shell in the current
+  process (SAFE, negation supported). Arguments: none. Example:
+  `nebula enable`. Prefix matching is accepted (`nebula en`). The inverse
+  `no nebula enable` exits an active interactive session (prefix
+  `no nebula en`). Outside an active session, `nebula enable` reports an
+  error and `no nebula enable` reports that no session is active. The
+  command is not aliased into and cannot be overridden by aliases or
+  plugins; unknown subcommands under `nebula` never fall through to native
+  pass-through.
+
 ### Shell built-ins
 
 - `cd <path>` — Change current working directory (SAFE, negation: no).
@@ -330,7 +416,8 @@ Python wrapper commands use the current Nebula interpreter executable. Example:
 
 ## Not Yet Implemented
 
-All command categories, OS adapters, plugin architecture, configuration, and
-interactive shell features defined in Make.md are implemented. Phase 8
-(cross-platform real-platform testing/hardening) and Phase 9
-(packaging/release) remain.
+All command categories, OS adapters, plugin architecture, configuration,
+interactive shell, cross-platform hardening, and packaging features defined in
+Make.md are implemented locally. Nothing has been published; macOS runtime and
+Linux/macOS standalone builds remain manual native-host validation steps (see
+`docs/release-checklist.md` and `docs/audit-report.md`).

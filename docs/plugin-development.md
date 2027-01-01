@@ -50,7 +50,8 @@ Field rules:
 - `supported_os`: non-empty list using `windows`, `linux`, `macos`.
 - `commands`: list of command paths declared by the plugin; each registered
   command must be declared and every declared command must be registered.
-  Reserved names (`no`, `help`, `exit`, `alias`) are rejected.
+  Reserved names (`no`, `help`, `exit`, `alias`, `nebula`) are rejected,
+  including any subcommand path rooted at `nebula`.
 - `dependencies`: list of plugin names that must be approved and loaded first.
 - `permissions`: list of capability strings (metadata only; no OS sandbox is
   implied or enforced).
@@ -105,10 +106,11 @@ completion API.
 
 1. Discover plugin directories in approved directories.
 2. Read and validate plugin manifests.
-3. Reject duplicate plugin names.
-4. Check explicit approval (`plugins.enabled` in configuration or
-   `PluginManager.approve`); unapproved plugins remain `pending_approval` and
-   their code is never executed.
+3. Reject duplicate plugin names (all plugins sharing a duplicate name fail).
+4. Check explicit approval (global configuration `plugins.enabled` or
+   `PluginManager.approve`); project configuration may only narrow the
+   globally approved list and cannot approve new plugins. Unapproved plugins
+   remain `pending_approval` and their code is never executed.
 5. Verify API compatibility and supported OS.
 6. Resolve dependencies (missing or circular dependencies are reported).
 7. Load modules and run `register(context)` with failure isolation per plugin.
@@ -124,9 +126,11 @@ the whole application; other plugins continue loading.
 - Plugins are not downloaded or executed automatically from the internet.
 - Plugins are only discovered from approved directories; entry points must
   stay inside the plugin directory.
-- Newly discovered plugins require explicit approval via `plugins.enabled`
-  (or an explicit approval API call) before their code is executed.
-- Plugins cannot overwrite built-in or already registered commands; conflicts
+- Newly discovered plugins require explicit approval via global configuration
+  `plugins.enabled` (or an explicit `PluginManager.approve` call) before their
+  code is executed; project configuration cannot self-approve plugins.
+- Plugins cannot overwrite built-in or already registered commands, and
+  cannot register commands in the reserved `nebula` namespace; conflicts
   fail that plugin without modifying existing commands.
 - Python plugins execute with the same operating system permissions as Nebula.
   Plugin isolation is not a security sandbox.

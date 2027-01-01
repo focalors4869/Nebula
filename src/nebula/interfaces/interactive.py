@@ -22,6 +22,11 @@ from nebula.commands.aliases.manager import (
     AliasManager,
     AliasScope,
 )
+from nebula.commands.builtin.context import SessionControl
+from nebula.commands.builtin.session import (
+    is_session_marker_active,
+    session_marker,
+)
 from nebula.configuration.schema import ConfigError
 from nebula.core.completion import CompletionEngine
 from nebula.core.matcher import MatchKind, match_command
@@ -30,8 +35,9 @@ from nebula.core.registry import Command, CommandRegistry
 from nebula.core.resolver import CommandResolver, ResolutionStatus
 from nebula.core.tokenizer import TokenizationError, tokenize
 from nebula.execution.executor import ExecutionEngine, ExecutionSettings
-from nebula.runtime import build_runtime
+from nebula.runtime import Runtime, build_runtime
 from nebula.utils.history import SanitizedFileHistory, default_history_path
+from nebula.utils.platform import UnsupportedPlatformError
 
 PROMPT = "NEBULA> "
 CONTINUATION_PROMPT = "... "
@@ -143,6 +149,7 @@ class InteractiveShell:
         completion_engine: CompletionEngine | None = None,
         settings: ExecutionSettings | None = None,
         alias_manager: AliasManager | None = None,
+        session_control: SessionControl,
         history: History | None = None,
         history_path: str | Path | None = None,
         colors: bool | None = None,
@@ -151,10 +158,13 @@ class InteractiveShell:
         read_line: Callable[[str], str] | None = None,
         confirm: Callable[[str], bool] | None = None,
     ) -> None:
+        if not isinstance(session_control, SessionControl):
+            raise TypeError("session_control must be a SessionControl instance")
         self._registry = registry if registry is not None else CommandRegistry()
         self._alias_manager = (
             alias_manager if alias_manager is not None else AliasManager(registry=self._registry)
         )
+        self._session_control = session_control
         base_settings = settings or ExecutionSettings()
         if colors is None:
             if settings is not None:
@@ -195,50 +205,57 @@ class InteractiveShell:
 
     def run(self) -> int:
         """Run the interactive input loop until exit or EOF."""
-        while True:
-            try:
-                line = self._read_command()
-            except EOFError:
-                self._write_out("\n")
-                return 0
-            except KeyboardInterrupt:
-                self._write_out("\n")
-                continue
-
-            stripped = line.strip()
-            if not stripped:
-                continue
-
-            if ends_with_unquoted_question_mark(stripped):
-                help_text = self._question_mark_help(stripped)
-                self._write_out(self._color_first_line(help_text) + "\n")
-                continue
-
-            try:
-                parsed = parse_command_line(line)
-            except (ParseError, TokenizationError) as exc:
-                self._write_error(f"Error: {exc}\n")
-                continue
-
-            if parsed.tokens:
-                first_token = parsed.tokens[0].lower()
-                if first_token == "alias":
-                    if parsed.negated:
-                        self._handle_alias_removal(parsed.tokens[1:])
-                    else:
-                        self._handle_alias_command(parsed.tokens[1:])
-                    continue
-                if not parsed.negated:
-                    if first_token == "exit":
-                        if len(parsed.tokens) == 1:
-                            return 0
-                        self._write_error("Error: exit does not take arguments.\n")
-                        continue
-                    if first_token == "help":
-                        self._show_help(parsed.tokens[1:])
+        self._session_control.activate()
+        try:
+            with session_marker():
+                while True:
+                    try:
+                        line = self._read_command()
+                    except EOFError:
+                        self._write_out("\n")
+                        return 0
+                    except KeyboardInterrupt:
+                        self._write_out("\n")
                         continue
 
-            self._engine.execute_parsed(parsed)
+                    stripped = line.strip()
+                    if not stripped:
+                        continue
+
+                    if ends_with_unquoted_question_mark(stripped):
+                        help_text = self._question_mark_help(stripped)
+                        self._write_out(self._color_first_line(help_text) + "\n")
+                        continue
+
+                    try:
+                        parsed = parse_command_line(line)
+                    except (ParseError, TokenizationError) as exc:
+                        self._write_error(f"Error: {exc}\n")
+                        continue
+
+                    if parsed.tokens:
+                        first_token = parsed.tokens[0].lower()
+                        if first_token == "alias":
+                            if parsed.negated:
+                                self._handle_alias_removal(parsed.tokens[1:])
+                            else:
+                                self._handle_alias_command(parsed.tokens[1:])
+                            continue
+                        if not parsed.negated:
+                            if first_token == "exit":
+                                if len(parsed.tokens) == 1:
+                                    return 0
+                                self._write_error("Error: exit does not take arguments.\n")
+                                continue
+                            if first_token == "help":
+                                self._show_help(parsed.tokens[1:])
+                                continue
+
+                    self._engine.execute_parsed(parsed)
+                    if self._session_control.consume_exit_request():
+                        return 0
+        finally:
+            self._session_control.deactivate()
 
     def _write_out(self, text: str) -> None:
         stream = self._stdout if self._stdout is not None else sys.stdout
@@ -451,12 +468,22 @@ class InteractiveShell:
         return "Available subcommands:\n" + "\n".join(f"  {item}" for item in available)
 
 
-def run_interactive_shell() -> int:
+def run_interactive_shell(runtime: Runtime | None = None) -> int:
     """Run the default Nebula interactive shell with loaded configuration."""
     try:
-        runtime = build_runtime()
-    except ConfigError as exc:
+        if runtime is None:
+            runtime = build_runtime()
+    except (ConfigError, UnsupportedPlatformError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    if (
+        not isinstance(runtime.session_control, SessionControl)
+        or runtime.builtin_context.session_control is not runtime.session_control
+    ):
+        print("Error: Invalid session control ownership in runtime.", file=sys.stderr)
+        return 1
+    if is_session_marker_active() or runtime.session_control.active:
+        print("Error: Nebula interactive shell is already active.", file=sys.stderr)
         return 1
     completion_engine = CompletionEngine(
         runtime.registry,
@@ -467,6 +494,7 @@ def run_interactive_shell() -> int:
         registry=runtime.registry,
         settings=runtime.settings,
         alias_manager=runtime.alias_manager,
+        session_control=runtime.session_control,
         completion_engine=completion_engine,
     )
     return shell.run()

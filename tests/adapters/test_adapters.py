@@ -114,6 +114,50 @@ def test_macos_adapter_commands_use_argument_lists(monkeypatch):
     assert recorded == [["ifconfig"], ["netstat", "-an"]]
 
 
+def test_adapter_route_wifi_services_logs_commands(monkeypatch):
+    recorded = []
+
+    def fake_run_process(args, timeout=None):
+        recorded.append(list(args))
+        return ProcessResult(returncode=0, stdout="output\n")
+
+    monkeypatch.setattr("nebula.adapters.base.run_process", fake_run_process)
+    monkeypatch.setattr("nebula.adapters.base.shutil.which", lambda name: name)
+
+    windows = WindowsAdapter()
+    assert windows.get_route_table() == "output"
+    assert windows.get_wifi_status() == "output"
+    assert windows.get_services() == "output"
+    assert windows.get_system_logs() == "output"
+
+    linux = LinuxAdapter()
+    assert linux.get_route_table() == "output"
+    assert linux.get_wifi_status() == "output"
+    assert linux.get_services() == "output"
+    assert linux.get_system_logs() == "output"
+
+    macos = MacOSAdapter()
+    assert macos.get_route_table() == "output"
+    assert macos.get_wifi_status() == "output"
+    assert macos.get_services() == "output"
+    assert macos.get_system_logs() == "output"
+
+    assert recorded == [
+        ["route", "print"],
+        ["netsh", "wlan", "show", "interfaces"],
+        ["sc", "query", "type=", "service", "state=", "all"],
+        ["wevtutil", "qe", "System", "/c:20", "/rd:true", "/f:text"],
+        ["ip", "route"],
+        ["nmcli", "device", "wifi"],
+        ["systemctl", "list-units", "--type=service", "--no-pager"],
+        ["journalctl", "-n", "20", "--no-pager"],
+        ["netstat", "-rn"],
+        ["networksetup", "-listallhardwareports"],
+        ["launchctl", "list"],
+        ["log", "show", "--last", "1m", "--style", "compact"],
+    ]
+
+
 def test_missing_native_command_raises_clear_error(monkeypatch):
     monkeypatch.setattr("nebula.adapters.base.shutil.which", lambda name: None)
     adapter = LinuxAdapter()

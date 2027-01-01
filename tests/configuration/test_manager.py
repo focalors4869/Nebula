@@ -30,6 +30,7 @@ def test_global_and_project_config_precedence(tmp_path):
         "plugins:\n"
         "  enabled:\n"
         "    - network\n"
+        "    - developer\n"
         "aliases:\n"
         "  ip: network ip\n"
         "  pingit: ping 8.8.8.8\n",
@@ -74,7 +75,7 @@ def test_project_only_config_overrides_defaults(tmp_path):
     assert config.settings.timeout == 30.0
     assert config.settings.colors is True
     assert config.settings.preview is False
-    assert config.settings.unknown_native_policy is UnknownNativePolicy.ALLOW
+    assert config.settings.unknown_native_policy is UnknownNativePolicy.CONFIRM
     assert config.plugins_enabled == ()
 
 
@@ -175,6 +176,36 @@ def test_config_property_auto_loads(tmp_path):
 
     assert manager.config.settings.timeout == 7.0
     assert manager.loaded is True
+
+
+def test_validate_rechecks_files_without_mutating_loaded_state(tmp_path):
+    project_path = write_config(tmp_path / "project.yaml", "settings:\n  timeout: 7\n")
+    manager = ConfigManager(global_path=None, project_path=project_path)
+    manager.load()
+
+    valid = manager.validate()
+    assert valid.settings.timeout == 7.0
+
+    write_config(project_path, "settings:\n  timeout: -1\n")
+    with pytest.raises(ConfigValidationError):
+        manager.validate()
+
+    assert manager.config.settings.timeout == 7.0
+
+
+def test_validate_rejects_reserved_namespace_alias_target(tmp_path):
+    project_path = write_config(tmp_path / "project.yaml", "aliases:\n  bad: nebu enable\n")
+    registry = CommandRegistry()
+    registry.register("nebula enable", lambda *args: None)
+    manager = ConfigManager(
+        global_path=None,
+        project_path=project_path,
+        registry=registry,
+    )
+    manager.load()
+
+    with pytest.raises(ConfigValidationError, match="reserved command"):
+        manager.validate()
 
 
 def test_default_project_config_path_discovers_files(tmp_path):

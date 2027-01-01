@@ -152,3 +152,25 @@ class MacOSAdapter(OSAdapter):
 
     def terminate_process(self, pid: int) -> str:
         return self._run_first_available([("kill", str(pid))])
+
+    def get_route_table(self) -> str:
+        return self._run_first_available([("netstat", "-rn")])
+
+    def get_wifi_status(self) -> str:
+        return self._run_first_available(
+            [
+                ("networksetup", "-listallhardwareports"),
+                ("airport", "-I"),
+            ]
+        )
+
+    def get_services(self) -> str:
+        return self._run_first_available([("launchctl", "list")])
+
+    def get_system_logs(self) -> str:
+        return self._run_first_available(
+            [
+                ("log", "show", "--last", "1m", "--style", "compact"),
+                ("syslog", "-n", "20"),
+            ]
+        )

@@ -45,7 +45,7 @@ as implemented when they exist in code and have automated tests.
 - Registered command argument validation for required argument counts and NUL
   characters (implemented; command-specific validation comes with built-ins).
 - Shell built-ins (`cd`, `export`, `set`, `alias`) implemented internally
-  (planned for Phase 4/7).
+  (implemented).
 - Process-tree termination is not implemented; only the direct child process
   is terminated on timeout or cancellation.
 
@@ -58,8 +58,8 @@ as implemented when they exist in code and have automated tests.
   interface: command, subcommand, argument, file, and directory completion;
   unique match completes automatically; multiple matches are displayed; strict
   prefix matching and negation prefixes are respected; completion never
-  executes commands (implemented). Alias and plugin completion sources will
-  plug into the provider interface in Phases 5–6.
+  executes commands (implemented). Alias and plugin completion sources plug
+  into the provider interface (implemented in Phases 5–6).
 - Colored output (implemented; can be disabled).
 - `help` command and question mark help (`?`, `<prefix>?`) (implemented).
 - Multiline input for unclosed quotes and trailing backslash continuation
@@ -75,6 +75,10 @@ as implemented when they exist in code and have automated tests.
   built-in defaults → global → project (implemented).
 - Supported settings: `timeout`, `colors`, `preview`,
   `unknown_native_policy`; `plugins.enabled`; `aliases` (implemented).
+- Security-sensitive precedence: project configuration cannot relax
+  `unknown_native_policy` below the global/default policy, and can only narrow
+  the globally approved plugin list; project configuration cannot self-approve
+  plugins (implemented in audit repair).
 - Alias management via configuration and interactive `alias` commands
   (`alias`, `alias <name>`, `alias <name> = <expansion>`, `no alias <name>`)
   with global, project, and session scopes (implemented).
@@ -89,8 +93,10 @@ as implemented when they exist in code and have automated tests.
   registration), YAML manifest, discovery from approved directories, metadata
   validation, API compatibility and supported-OS verification, dependency
   ordering/cycle detection, duplicate plugin/command detection, explicit
-  approval via `plugins.enabled`/approval API, protected-command no-overwrite
-  enforcement, and per-plugin error isolation during loading (implemented).
+  approval via global `plugins.enabled` or the approval API (project config
+  cannot self-approve; duplicate plugin names are all rejected), protected-
+  command no-overwrite enforcement, and per-plugin error isolation during
+  loading (implemented).
 - No automatic downloading or plugin marketplace (implemented by omission).
 
 ### FR-7: Built-in Command Categories (Phase 7 — implemented)
@@ -168,8 +174,9 @@ as implemented when they exist in code and have automated tests.
 - Release artifacts were built and tested locally on Windows; nothing has
   been published. Linux standalone executable and macOS runtime/standalone
   builds remain manual native-host steps.
-- Python 3.11–3.13 are declared supported but only Python 3.14.4 (Linux) and
-  3.14.6 (Windows) were runtime-tested.
+- Python 3.11–3.13 are declared supported and were runtime-tested on Windows
+  with Python 3.11.18, 3.12.16, and 3.13.18; Python 3.14.4 was tested on Linux
+  WSL and 3.14.6 on Windows. macOS real-hardware testing remains deferred.
 - Plugin permissions/capabilities are metadata only; Python plugins run with
   the same OS permissions as Nebula and are not sandboxed.
 - Developer wrapper commands (`dev`/`developer`) require confirmation because
@@ -190,4 +197,5 @@ as implemented when they exist in code and have automated tests.
 - Windows 11 (Python 3.14.6) and Linux/Ubuntu 24.04 WSL2 (Python 3.14.4) have
   been tested with the full suite plus command smoke tests. macOS is
   implemented and covered by mocked adapter tests but has not been run on real
-  macOS hardware. Python 3.11–3.13 were not available for runtime testing.
+  macOS hardware. Python 3.11–3.13 were runtime-tested on Windows (full suite
+  passed on each); macOS runtime testing remains deferred.

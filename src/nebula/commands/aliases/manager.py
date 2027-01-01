@@ -7,13 +7,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
+from nebula.core.matcher import MatchKind, match_command
 from nebula.core.parser import ParseError, parse_command_line
 from nebula.core.registry import CommandRegistry
 from nebula.core.tokenizer import TokenizationError
 
 ALIAS_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
-RESERVED_ALIAS_NAMES = frozenset({"no", "help", "exit", "alias"})
-RESERVED_ALIAS_TARGETS = frozenset({"no", "help", "exit", "alias"})
+RESERVED_ALIAS_NAMES = frozenset({"no", "help", "exit", "alias", "nebula"})
+RESERVED_ALIAS_TARGETS = frozenset({"no", "help", "exit", "alias", "nebula"})
 
 
 class AliasError(ValueError):
@@ -169,8 +170,7 @@ class AliasManager:
                     raise AliasCollisionError(f"Alias cannot replace protected command: {name}")
         return lowered
 
-    @staticmethod
-    def _parse_expansion(expansion: str) -> tuple[str, ...]:
+    def _parse_expansion(self, expansion: str) -> tuple[str, ...]:
         if not isinstance(expansion, str) or not expansion.strip():
             raise AliasValidationError("Alias expansion must not be empty")
         try:
@@ -183,6 +183,16 @@ class AliasManager:
             raise AliasValidationError(
                 f"Alias expansion cannot target reserved command: {parsed.tokens[0]}"
             )
+        if self._registry is not None and parsed.tokens:
+            match = match_command(parsed.tokens[0], self._registry.root_commands())
+            if (
+                match.kind in (MatchKind.EXACT, MatchKind.UNIQUE)
+                and match.command is not None
+                and match.command.name.lower() in RESERVED_ALIAS_TARGETS
+            ):
+                raise AliasValidationError(
+                    f"Alias expansion cannot target reserved command: {match.command.name}"
+                )
         return parsed.tokens
 
     @staticmethod

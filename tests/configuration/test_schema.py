@@ -5,6 +5,7 @@ from nebula.configuration.schema import (
     NebulaSettings,
     SettingsLayer,
     merge_aliases,
+    merge_plugins_enabled,
     merge_settings,
     validate_config_data,
 )
@@ -114,3 +115,46 @@ def test_alias_merge_project_overrides_global_case_insensitively():
     )
 
     assert merged == {"ll": "file list", "IP": "network other"}
+
+
+def test_project_policy_cannot_relax_default_confirm():
+    merged = merge_settings(
+        SettingsLayer(),
+        SettingsLayer(unknown_native_policy=UnknownNativePolicy.ALLOW),
+    )
+
+    assert merged.unknown_native_policy is UnknownNativePolicy.CONFIRM
+
+
+def test_project_policy_can_tighten_default_confirm():
+    merged = merge_settings(
+        SettingsLayer(),
+        SettingsLayer(unknown_native_policy=UnknownNativePolicy.DENY),
+    )
+
+    assert merged.unknown_native_policy is UnknownNativePolicy.DENY
+
+
+def test_global_policy_governs_project_relaxation():
+    merged = merge_settings(
+        SettingsLayer(unknown_native_policy=UnknownNativePolicy.DENY),
+        SettingsLayer(unknown_native_policy=UnknownNativePolicy.ALLOW),
+    )
+
+    assert merged.unknown_native_policy is UnknownNativePolicy.DENY
+
+
+def test_global_allow_can_be_tightened_by_project():
+    merged = merge_settings(
+        SettingsLayer(unknown_native_policy=UnknownNativePolicy.ALLOW),
+        SettingsLayer(unknown_native_policy=UnknownNativePolicy.CONFIRM),
+    )
+
+    assert merged.unknown_native_policy is UnknownNativePolicy.CONFIRM
+
+
+def test_project_plugins_can_only_narrow_global_approvals():
+    assert merge_plugins_enabled(None, ("demo",)) == ()
+    assert merge_plugins_enabled(("network", "developer"), ("developer",)) == ("developer",)
+    assert merge_plugins_enabled(("network", "developer"), ("evil",)) == ()
+    assert merge_plugins_enabled(("network",), None) == ("network",)

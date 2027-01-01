@@ -1,225 +1,252 @@
 # Nebula
 
-Nebula is a cross-platform CLI command interpreter inspired by Cisco IOS.
-It is designed around strict prefix matching, exact match priority, and
-predictable command resolution, while also supporting native OS executables.
+Nebula is a cross-platform, Cisco IOS-inspired CLI command interpreter and
+interactive shell for Windows, Linux, and macOS. It combines predictable
+command resolution, built-in system inspection tools, and explicit security
+controls with native OS command pass-through.
 
-## Status
+## Features
 
-**Phase 9 — Packaging and Release (completed; artifacts built locally, not published).**
-
-Implemented so far:
-
-- Phase 1: package structure, entry point, OS detection, `--version`, `--help`
-- Phase 2: tokenizer, input parser, command registry, matcher (exact match
-  priority and strict prefix matching), resolver (ambiguity, unknown and
-  incomplete command handling, negation prefix recognition)
-- Phase 3: native OS pass-through using argument lists, process handling with
-  timeout and cancellation, command preview with sensitive argument masking,
-  risk classification, confirmation prompts, and execution error handling
-- Phase 4: `NEBULA>` interactive shell with input loop, sanitized history,
-  Tab completion (commands, subcommands, arguments, files and directories),
-  colored output, `help` and `?` help, multiline input, and `exit` handling
-- Phase 5: YAML global/project configuration with schema validation,
-  precedence merging, alias management (global/project/session scopes),
-  alias validation, cycle and collision detection, alias-aware resolution and
-  completion, and interactive `alias` management commands
-- Phase 6: plugin API, manifest validation, discovery from approved
-  directories, explicit approval/enablement, compatibility and OS checks,
-  dependency ordering, command registration with duplicate/overwrite
-  protection, completion providers, and per-plugin failure isolation
-- Phase 7: OS adapters for Windows/Linux/macOS and built-in commands for all
-  seven categories (network, system, file, process, security, developer,
-  custom) plus internal shell built-ins (`cd`, `export`, `set`), including
-  full command metadata, safety rules, negation support, and tests
-- Phase 8: cross-platform path/config/plugin-directory tests, non-TTY shell
-  fallback tests, command paths with spaces, host adapter selection, mocked
-  macOS adapter coverage, and full test-suite execution on Windows and Linux
-- Phase 9: version management (single source `__version__`), wheel/sdist
-  build, fresh-venv installation verification, standalone Windows executable
-  build and smoke test, installation/uninstallation/update documentation, and
-  release checklist
-
-The CLI supports `nebula [command [arguments...]]` for native pass-through and
-enters the interactive shell when invoked without arguments.
+- **Cisco-like command resolution**: case-insensitive strict prefix matching with
+  exact-match priority, ambiguity detection, and unknown/incomplete handling.
+- **Negation support**: `no <command>` with explicit command metadata and
+  inverse handlers where supported.
+- **Interactive shell**: `NEBULA>` prompt, tab completion, sanitized history,
+  multiline input, `help`/`?` help, aliases, and non-TTY fallback.
+- **Shell Session**: `nebula enable` (or prefix `nebula en`) enters the shell
+  in the current process; `no nebula enable` / `no nebula en` exits. Recursive
+  sessions are rejected and `nebula e` is reported as ambiguous between
+  `export` and `enable`.
+- **Built-in commands**: network, system, file, process, security, developer,
+  custom, and configuration categories, including:
+  - `network route`, `network resolve <host>`, `network wifi`
+  - `file find`, `file hash`, `file tree`
+  - `system services`, `system logs`
+  - `config show`, `config validate`
+- **Native OS pass-through**: argument-list execution (`shell=False`), previews
+  with sensitive-value masking, risk classification, confirmation prompts, and
+  bounded timeout handling.
+- **Configuration and extensibility**: global/project YAML configuration,
+  scoped aliases, and an explicitly approved plugin system.
+- **Safety by default**: dangerous and unknown operations require confirmation
+  (default answer No); project configuration cannot relax security policy or
+  self-approve plugins.
 
 ## Requirements
 
-- Python 3.11 or newer
+- **Python 3.11 or newer** with `venv` and `pip` support (the installation
+  commands below check the Python version automatically and install all
+  runtime dependencies in an isolated virtual environment).
+- Internet access during installation to fetch the release archive and Python
+  dependencies (`PyYAML`, `prompt-toolkit`).
+- Supported platforms:
+  - **Windows**: tested on Windows 11 (Python 3.11–3.14).
+  - **Linux**: tested on Ubuntu 24.04 WSL2 (Python 3.13).
+  - **macOS**: adapter implemented and unit-tested with mocks; **not verified on
+    real macOS hardware**.
 
-## Installation (development)
+## Installation
 
-```bash
-python -m venv .venv
+Each command below is a one-shot copy-and-run installer. It selects an
+installed Python 3.11+ interpreter, creates a Nebula virtual environment under
+the user data directory, installs Nebula and its dependencies, adds the
+`nebula` command directory to `PATH` only if it is missing (preserving existing
+`PATH` entries), and verifies `nebula --version` and `nebula --help`.
+
+The default package source is the GitHub `v0.1.0` tag archive:
+`https://github.com/focalors4869/Nebula/archive/refs/tags/v0.1.0.tar.gz`.
+Set `NEBULA_URL` before running a block to install from a different wheel, sdist,
+or archive URL.
+
+### Windows (PowerShell)
+
+```powershell
+& {
+  $ErrorActionPreference = 'Continue'
+  $python = $null
+  foreach ($candidate in @(@('py', '-3'), @('python'), @('python3'))) {
+    $exe = $candidate[0]
+    if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
+    $prefix = @($candidate | Select-Object -Skip 1)
+    & $exe @prefix -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" *> $null
+    if ($LASTEXITCODE -eq 0) { $python = $candidate; break }
+  }
+  if (-not $python) { throw 'Nebula requires Python 3.11 or newer.' }
+  $dataRoot = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
+  $venv = Join-Path $dataRoot 'Nebula\venv'
+  New-Item -ItemType Directory -Force -Path (Split-Path $venv) | Out-Null
+  $exe = $python[0]
+  $prefix = @($python | Select-Object -Skip 1)
+  & $exe @prefix -m venv $venv
+  if ($LASTEXITCODE -ne 0) { throw 'Failed to create virtual environment.' }
+  $venvPython = Join-Path $venv 'Scripts\python.exe'
+  $nebulaUrl = if ($env:NEBULA_URL) { $env:NEBULA_URL } else { 'https://github.com/focalors4869/Nebula/archive/refs/tags/v0.1.0.tar.gz' }
+  & $venvPython -m pip install --upgrade --disable-pip-version-check $nebulaUrl
+  if ($LASTEXITCODE -ne 0) { throw 'Nebula installation failed.' }
+  $bin = Join-Path $venv 'Scripts'
+  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+  $entries = if ($userPath) { @($userPath -split ';' | Where-Object { $_ }) } else { @() }
+  if (-not ($entries | Where-Object { $_.TrimEnd('\') -ieq $bin.TrimEnd('\') })) {
+    $newUserPath = if ($userPath) { $bin + ';' + $userPath } else { $bin }
+    [Environment]::SetEnvironmentVariable('Path', $newUserPath, 'User')
+  }
+  $processEntries = @($env:Path -split ';' | Where-Object { $_ })
+  if (-not ($processEntries | Where-Object { $_.TrimEnd('\') -ieq $bin.TrimEnd('\') })) {
+    $env:Path = $bin + ';' + $env:Path
+  }
+  nebula --version
+  nebula --help > $null
+}
 ```
 
-Activate the virtual environment:
-
-- Windows (PowerShell): `.venv\Scripts\Activate.ps1`
-- Windows (Git Bash): `source .venv/Scripts/activate`
-- Linux / macOS: `source .venv/bin/activate`
-
-Install the package in editable mode with development tools:
+### Linux (Bash)
 
 ```bash
-python -m pip install -e ".[dev]"
+install_nebula() {
+  local python="" candidate
+  for candidate in python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+      python="$candidate"
+      break
+    fi
+  done
+  if [ -z "$python" ]; then
+    echo "Nebula requires Python 3.11 or newer." >&2
+    return 1
+  fi
+  local nebula_home="${XDG_DATA_HOME:-$HOME/.local/share}/nebula"
+  local venv="$nebula_home/venv"
+  local bin="$venv/bin"
+  mkdir -p "$nebula_home" || return 1
+  "$python" -m venv "$venv" || { echo "Failed to create virtual environment (install Python venv support)." >&2; return 1; }
+  local url="${NEBULA_URL:-https://github.com/focalors4869/Nebula/archive/refs/tags/v0.1.0.tar.gz}"
+  "$venv/bin/python" -m pip install --upgrade --disable-pip-version-check "$url" || { echo "Nebula installation failed." >&2; return 1; }
+  case ":$PATH:" in
+    *":$bin:"*) ;;
+    *) export PATH="$bin:$PATH" ;;
+  esac
+  local profile="$HOME/.bashrc"
+  [ "$(uname -s)" = "Darwin" ] && profile="$HOME/.bash_profile"
+  if ! grep -Fq "# Nebula CLI" "$profile" 2>/dev/null; then
+    printf '\n# Nebula CLI\nexport PATH="${XDG_DATA_HOME:-$HOME/.local/share}/nebula/venv/bin:$PATH"\n' >> "$profile"
+  fi
+  hash -r 2>/dev/null || true
+  nebula --version && nebula --help >/dev/null
+}
+install_nebula
 ```
 
-For packaging tools (PyInstaller standalone builds), install the `packaging`
-extra:
+### macOS (Bash)
 
 ```bash
-python -m pip install -e ".[dev,packaging]"
+install_nebula() {
+  local python="" candidate
+  for candidate in python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+      python="$candidate"
+      break
+    fi
+  done
+  if [ -z "$python" ]; then
+    echo "Nebula requires Python 3.11 or newer." >&2
+    return 1
+  fi
+  local nebula_home="${XDG_DATA_HOME:-$HOME/.local/share}/nebula"
+  local venv="$nebula_home/venv"
+  local bin="$venv/bin"
+  mkdir -p "$nebula_home" || return 1
+  "$python" -m venv "$venv" || { echo "Failed to create virtual environment (install Python venv support)." >&2; return 1; }
+  local url="${NEBULA_URL:-https://github.com/focalors4869/Nebula/archive/refs/tags/v0.1.0.tar.gz}"
+  "$venv/bin/python" -m pip install --upgrade --disable-pip-version-check "$url" || { echo "Nebula installation failed." >&2; return 1; }
+  case ":$PATH:" in
+    *":$bin:"*) ;;
+    *) export PATH="$bin:$PATH" ;;
+  esac
+  local profile="$HOME/.bashrc"
+  [ "$(uname -s)" = "Darwin" ] && profile="$HOME/.bash_profile"
+  if ! grep -Fq "# Nebula CLI" "$profile" 2>/dev/null; then
+    printf '\n# Nebula CLI\nexport PATH="${XDG_DATA_HOME:-$HOME/.local/share}/nebula/venv/bin:$PATH"\n' >> "$profile"
+  fi
+  hash -r 2>/dev/null || true
+  nebula --version && nebula --help >/dev/null
+}
+install_nebula
 ```
 
-## Installation from package artifacts
+Notes:
+- The installers never overwrite existing `PATH` values; they add the Nebula
+  bin directory only when it is not already present and update the current
+  session plus the user profile (`~/.bashrc`, or `~/.bash_profile` on macOS;
+  Windows User `Path`).
+- Re-running the installer updates the installed package and keeps the `PATH`
+  entry idempotent.
+- For development from a checkout, use:
+  `python -m venv .venv` then
+  `.venv/Scripts/python -m pip install -e ".[dev]"` (Windows) or
+  `.venv/bin/python -m pip install -e ".[dev]"` (Linux/macOS).
 
-Build the wheel and source distribution:
-
-```bash
-python -m build --outdir dist
-```
-
-Install the wheel (or `pip install .` from the project directory):
-
-```bash
-python -m pip install dist/nebula-0.1.0-py3-none-any.whl
-```
-
-Verify:
+### Verify Installation
 
 ```bash
 nebula --version
 nebula --help
+nebula enable
+# inside the interactive session:
+no nebula enable
 ```
-
-## Standalone executable
-
-Standalone builds are platform-specific and must be built on each target OS.
-On Windows (built and smoke-tested locally):
-
-```bash
-.venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --name nebula ^
-  --paths src --distpath dist --workpath build\pyinstaller ^
-  --specpath build packaging\entrypoint.py
-dist\nebula.exe --version
-```
-
-On Linux/macOS use the analogous command with `pyinstaller` after installing
-`.[packaging]`. See [docs/release-checklist.md](docs/release-checklist.md).
-
-## Uninstallation
-
-```bash
-python -m pip uninstall nebula
-```
-
-Standalone executables can be deleted directly. User files such as
-`~/.nebula_history` and global configuration
-(`%APPDATA%\Nebula\config.yaml` or `~/.config/nebula/config.yaml`) are not
-removed automatically; delete them manually only if you no longer need them.
-
-## Manual update
-
-1. Build or obtain the new wheel/executable.
-2. Install the new wheel (`python -m pip install --upgrade <wheel>`) or replace
-   the standalone executable.
-3. Run `nebula --version` to confirm the new version.
-4. Existing configuration and history files are preserved; review release
-   notes and `docs/release-checklist.md` before updating.
-
-## Version management
-
-`src/nebula/__init__.py` defines `__version__` as the single source of truth.
-`pyproject.toml` uses setuptools' dynamic version attribute to read it; update
-only `__version__` when preparing a release.
 
 ## Usage
 
 ```bash
-nebula --version
-nebula --help
-
-# Native pass-through
+# Native command pass-through
 nebula python --version
 nebula git status
 
-# Interactive shell
+# Open the interactive shell
 nebula
+
+# Open a Shell Session from the native shell
+nebula enable
+# or prefix form:
+nebula en
+
+# Inside the Nebula session
 NEBULA> help
 NEBULA> ?
 NEBULA> network ?
+NEBULA> network route
+NEBULA> network resolve localhost
+NEBULA> system services
+NEBULA> system logs
+NEBULA> file find "*.py" .
+NEBULA> file hash README.md sha256
+NEBULA> file tree src
+NEBULA> config show
+NEBULA> config validate
 NEBULA> alias ip = network ip
-NEBULA> exit
+NEBULA> no nebula enable
 ```
 
-Configuration is loaded in precedence order: built-in defaults → global YAML →
-project YAML.
-
-- Global config: `%APPDATA%\Nebula\config.yaml` on Windows, or
-  `$XDG_CONFIG_HOME/nebula/config.yaml` / `~/.config/nebula/config.yaml` on
-  Linux and macOS.
-- Project config (current directory, first existing): `nebula.yaml`,
-  `.nebula.yaml`, or `.nebula/config.yaml`.
-- Supported settings: `timeout`, `colors`, `preview`,
-  `unknown_native_policy` (`confirm`, `allow`, `deny`); `plugins.enabled`;
-  `aliases` mapping.
-- Aliases can be managed in-session with `alias`, `alias <name>`,
-  `alias <name> = <expansion>`, and `no alias <name>`.
-
-See [command-reference.md](docs/command-reference.md) for configuration and
-alias details.
-
-In the interactive shell:
-
-- Press Tab to complete commands, subcommands, arguments, files, and
-  directories. A unique match completes automatically; multiple matches are
-  displayed as candidates.
-- Use Up/Down for history navigation. History entries mask sensitive values
-  such as `--password` and `--token` values.
-- Multiline input continues automatically when a quote is left open or a line
-  ends with a whitespace-preceded backslash (`... ` continuation prompt).
-- `help` lists available commands; `help <command>` shows command details.
-- `?` and `<prefix>?` display context-sensitive command help.
-- `exit` or Ctrl+D exits the shell; Ctrl+C cancels the current input line.
-
-Every resolved command displays its preview (for example
-`[Resolved] python --version`) before execution. Sensitive arguments such as
-`--password` or `--token` values are masked in the preview. Unknown native
-commands require confirmation (`Continue? [y/N]:`, default No); dangerous
-commands such as `rm`, `shutdown`, or `kill` always require confirmation.
-
-Shell operators (`|`, `>`, `&&`, `;`) are not supported and are rejected
-instead of being interpreted by a shell.
-
-## Supported operating systems
-
-- Windows: supported and tested (Windows 11, Python 3.14.6); full test suite
-  512 passed
-- Linux: supported and tested (Ubuntu 24.04 on WSL2, Python 3.14.4); full
-  test suite 511 passed, 1 Windows-only test skipped, plus real `network ip`,
-  `network ping`, `network connections`, `process list`, `system memory`, and
-  interactive fallback smoke tests
-- macOS: adapter implemented and covered by mocked unit tests, but not run on
-  real macOS hardware yet
-
-Python 3.11–3.13 are declared supported (`requires-python >= 3.11`) but were
-not available for runtime testing in this environment; Python 3.14.4/3.14.6
-were tested on Linux and Windows respectively.
-
-## Planned features
-
-- Cross-platform testing and hardening (Phase 8)
-- Packaging and release (Phase 9)
+- Configuration is loaded with precedence: built-in defaults → global YAML →
+  project YAML. Global config lives at `%APPDATA%\Nebula\config.yaml` (Windows)
+  or `$XDG_CONFIG_HOME/nebula/config.yaml` / `~/.config/nebula/config.yaml`
+  (Linux/macOS). Project config may be `nebula.yaml`, `.nebula.yaml`, or
+  `.nebula/config.yaml`.
+- Unknown native commands require confirmation (`Continue? [y/N]:`, default
+  No). Dangerous commands always require confirmation.
+- Shell operators (`|`, `>`, `&&`, `;`) are rejected rather than interpreted
+  by a shell.
+- See [docs/command-reference.md](docs/command-reference.md) for the complete
+  command list, configuration, aliases, and security rules.
 
 ## Documentation
 
-- [progress.md](docs/progress.md)
-- [requirements.md](docs/requirements.md)
-- [architecture.md](docs/architecture.md)
-- [command-reference.md](docs/command-reference.md)
-- [plugin-development.md](docs/plugin-development.md)
-- [security-policy.md](docs/security-policy.md)
+- [Command Reference](docs/command-reference.md)
+- [Architecture](docs/architecture.md)
+- [Plugin Development](docs/plugin-development.md)
+- [Security Policy](docs/security-policy.md)
+- [Release Checklist](docs/release-checklist.md)
+- [CHANGELOG](CHANGELOG.md)
 
 ## License
 

@@ -210,8 +210,9 @@ resume after interruptions or context resets.
   - `dist/nebula-0.1.0.tar.gz`
   - `dist/nebula.exe` (Windows standalone, ~15 MB)
 - Tests executed:
-  - Existing full suite: 512 passed on Windows 11, 511 passed/1 skipped on
-    Linux Ubuntu WSL2 (before packaging changes; re-run after packaging).
+  - Post-audit final verification: 522 passed on Windows 11, 521 passed/
+    1 skipped on Linux Ubuntu WSL2; see `docs/audit-test-results.md` for full
+    audit baseline and final results.
   - Fresh venv wheel install: `nebula --version`, `system info`,
     `custom commands`, `network dns localhost` all exit 0.
   - Standalone executable: `--version`, `system info`, piped interactive
@@ -223,3 +224,14 @@ resume after interruptions or context resets.
   builds were not performed in this environment (WSL lacks PyInstaller/pip,
   no macOS host); wheel is pure Python and reusable across platforms, but
   dependency installation and standalone builds remain manual per-OS steps.
+
+## Final Audit Follow-up — COMPLETED
+
+- Git pre-audit checkpoint: `30175cf`.
+- Audit repairs verified by full test suite on Windows Python 3.11.18, 3.12.16,
+  3.13.18, and 3.14.6 (522 passed each) and Linux WSL Python 3.14.4 (521 passed,
+  1 skipped); macOS real-platform testing remains deferred by the project owner.
+- Release artifacts rebuilt from post-audit source (pre-audit artifacts archived
+  to `build/pre-audit-artifacts/`, not for release). See
+  `docs/audit-test-results.md` and `docs/audit-report.md` for hashes and
+  verification details.

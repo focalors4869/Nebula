@@ -106,6 +106,34 @@ CLI / Interactive Shell
 | `src/nebula/commands/builtin/common.py` | Shared metadata, validation, and result helpers. |
 | `src/nebula/commands/builtin/context.py` | Built-in command runtime context. |
 
+## Shell Session Feature
+
+`src/nebula/commands/builtin/session.py` registers the `nebula enable`
+command and its inverse `no nebula enable`, plus the process-local advisory
+session environment marker (`_NEBULA_INTERNAL_SESSION_ACTIVE`) and context
+manager that restores its prior state on session exit. `SessionControl` in
+`src/nebula/commands/builtin/context.py` owns in-process `active` and
+`exit_requested` state. `runtime.build_runtime()` creates one
+`SessionControl` instance, stores it on `Runtime`, and passes that exact
+instance to `BuiltinContext`; `InteractiveShell` receives the same instance
+so `no nebula enable` in a handler signals the shell loop to return 0.
+
+The native CLI resolves the first token against registered root commands
+and session commands combined (`resolve_cli_entry` in `interfaces/cli.py`)
+with exact-match priority and strict prefix matching: exact or unique prefix
+session matches enter the interactive shell in the existing process (no
+nested child spawn), extra arguments are usage errors, ambiguous matches
+such as `e` (`export` vs `enable`) fail with exit code 2 without execution,
+and an active marker or session state rejects recursive entry. Inside the
+shell, the normal resolver handles `nebula` commands with the same exact,
+prefix, ambiguity, and unknown rules as the rest of the command tree;
+unknown `nebula` subcommands never fall through to native pass-through.
+`InteractiveShell.run()` activates the shared control, wraps the loop in
+the marker context, and consumes exit requests after executing a command;
+existing `exit`, EOF, and Ctrl+C handling remains unchanged. The marker is
+advisory and inherited by child processes, while in-process session state is
+authoritative.
+
 ## Packaging (Phase 9)
 
 - Version source of truth: `src/nebula/__init__.py` (`__version__`), read by
@@ -131,6 +159,8 @@ manual native-host steps.
 Implemented for registered commands, aliases, and native pass-through:
 
 1. Tokenize and parse input; reject unsupported unquoted shell operators.
+   At the native CLI, first match the first token against registered root
+   commands and session commands together before native pass-through.
 2. Recognize the special `no` prefix.
 3. Resolve registered Nebula commands at each hierarchy level.
 4. If no Nebula command matches at the root, resolve aliases using exact match
@@ -170,8 +200,9 @@ registered commands and reserved shell commands (`no`, `help`, `exit`,
 registers built-in commands before approving/loading plugins, so plugins cannot
 overwrite built-in commands. Alias validation runs after plugins so aliases
 also cannot override plugin-registered commands. Runtime exposes the registry,
-execution settings, alias manager, plugin manager, OS adapter, and built-in
-context to CLI and interactive interfaces.
+execution settings, alias manager, plugin manager, OS adapter, built-in
+context, and the shared `SessionControl` instance to CLI and interactive
+interfaces.
 
 ## Built-in Commands and Adapters (Phase 7)
 

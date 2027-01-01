@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import locale
+import os
 import shutil
 import subprocess
 from collections.abc import Mapping, Sequence
@@ -10,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TERMINATE_GRACE_SECONDS = 1.0
+OUTPUT_GRACE_SECONDS = 1.0
 
 
 class ProcessExecutionError(RuntimeError):
@@ -60,6 +62,58 @@ def _terminate_process(process: subprocess.Popen[str]) -> None:
         process.wait()
 
 
+def _to_text(value: str | bytes | None, encoding: str) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode(encoding, errors="replace")
+    return value
+
+
+def _close_process_streams(process: subprocess.Popen[str]) -> None:
+    for stream in (process.stdout, process.stderr):
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+
+def _collect_output_after_termination(
+    process: subprocess.Popen[str],
+    encoding: str,
+    first_timeout: subprocess.TimeoutExpired | None = None,
+) -> tuple[str, str]:
+    """Collect remaining output with a bounded wait.
+
+    A grandchild process can keep inherited pipe handles open after the direct
+    child is terminated. The bounded wait prevents Nebula from hanging while
+    still returning any output captured before the deadline.
+    """
+    try:
+        stdout, stderr = process.communicate(timeout=OUTPUT_GRACE_SECONDS)
+        return stdout or "", stderr or ""
+    except subprocess.TimeoutExpired as exc:
+        if os.name == "posix":
+            _close_process_streams(process)
+        try:
+            process.wait(timeout=OUTPUT_GRACE_SECONDS)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+        output = exc.output or (first_timeout.output if first_timeout is not None else None)
+        error = exc.stderr or (first_timeout.stderr if first_timeout is not None else None)
+        return _to_text(output, encoding), _to_text(error, encoding)
+    except OSError:
+        if os.name == "posix":
+            _close_process_streams(process)
+        if first_timeout is None:
+            return "", ""
+        return (
+            _to_text(first_timeout.output, encoding),
+            _to_text(first_timeout.stderr, encoding),
+        )
+
+
 def run_process(
     args: Sequence[str],
     *,
@@ -101,19 +155,19 @@ def run_process(
 
     try:
         stdout, stderr = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as exc:
         _terminate_process(process)
-        stdout, stderr = process.communicate()
+        stdout, stderr = _collect_output_after_termination(process, encoding, exc)
         returncode = process.returncode if process.returncode is not None else -1
         return ProcessResult(
             returncode=returncode,
-            stdout=stdout or "",
-            stderr=stderr or "",
+            stdout=stdout,
+            stderr=stderr,
             timed_out=True,
         )
     except KeyboardInterrupt:
         _terminate_process(process)
-        process.communicate()
+        _collect_output_after_termination(process, encoding)
         raise ProcessCancelledError("Process execution cancelled") from None
 
     return ProcessResult(

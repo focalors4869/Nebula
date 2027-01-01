@@ -58,8 +58,8 @@ def validate_target(value: str) -> str | None:
     """Validate a host/target value and return an error message if invalid."""
     if not value:
         return "Target must not be empty."
-    if value.startswith("-"):
-        return "Target must not start with '-'."
+    if value.startswith(("-", "/")):
+        return "Target must not start with '-' or '/'."
     if any(char.isspace() for char in value):
         return "Target must not contain whitespace."
     if "\x00" in value:

@@ -1,5 +1,7 @@
 from io import StringIO
 
+import pytest
+
 from nebula.core.completion import CompletionEngine
 from nebula.core.registry import CommandRegistry
 from nebula.execution.executor import ExecutionEngine
@@ -353,9 +355,9 @@ def test_duplicate_plugin_name_is_rejected(make_plugin, tmp_path):
     results = manager.load_plugins()
     names_statuses = [result.status for result in results]
 
-    assert PluginStatus.LOADED in names_statuses
-    assert PluginStatus.ERROR in names_statuses
-    assert len(registry.root_commands()) == 1
+    assert names_statuses == [PluginStatus.ERROR, PluginStatus.ERROR]
+    assert all("Duplicate plugin name" in result.message for result in results)
+    assert registry.root_commands() == ()
 
 
 def test_invalid_plugin_does_not_block_valid_plugin(make_plugin, tmp_path):
@@ -415,9 +417,10 @@ def test_declared_command_must_be_registered(make_plugin, tmp_path):
     assert registry.root_commands() == ()
 
 
-def test_reserved_command_in_manifest_is_rejected(make_plugin, tmp_path):
+@pytest.mark.parametrize("command", ["help", "nebula enable", "nebula"])
+def test_reserved_command_in_manifest_is_rejected(make_plugin, tmp_path, command):
     registry = CommandRegistry()
-    make_plugin("demo", manifest={"commands": ["help"]})
+    make_plugin("demo", manifest={"commands": [command]})
     manager = make_manager(registry, tmp_path / "plugins")
 
     results = manager.load_plugins()
@@ -539,9 +542,17 @@ def test_default_plugin_directories_include_project_and_global(tmp_path):
 
 
 def test_build_runtime_loads_configured_plugin(make_plugin, tmp_path, monkeypatch):
+    from nebula.configuration.manager import default_global_config_path
+
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     make_plugin("demo", root=tmp_path / "plugins")
+    global_config = default_global_config_path()
+    global_config.parent.mkdir(parents=True, exist_ok=True)
+    global_config.write_text(
+        "plugins:\n  enabled:\n    - demo\n",
+        encoding="utf-8",
+    )
     (tmp_path / "nebula.yaml").write_text(
         "plugins:\n  enabled:\n    - demo\n",
         encoding="utf-8",
@@ -557,6 +568,22 @@ def test_build_runtime_does_not_load_unconfigured_plugin(make_plugin, tmp_path, 
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     make_plugin("demo", root=tmp_path / "plugins")
+
+    runtime = build_runtime(cwd=tmp_path)
+
+    assert runtime.plugin_manager.loaded_plugins == ()
+    assert "hello" not in {command.name for command in runtime.registry.root_commands()}
+    assert runtime.plugin_manager.results[0].status is PluginStatus.PENDING_APPROVAL
+
+
+def test_build_runtime_project_config_cannot_approve_plugin(make_plugin, tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    make_plugin("demo", root=tmp_path / "plugins")
+    (tmp_path / "nebula.yaml").write_text(
+        "plugins:\n  enabled:\n    - demo\n",
+        encoding="utf-8",
+    )
 
     runtime = build_runtime(cwd=tmp_path)
 

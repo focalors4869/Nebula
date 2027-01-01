@@ -21,6 +21,16 @@ is not performed automatically.
   `nebula --version`, `nebula --help`, `nebula system info`,
   `nebula file list .`, `nebula network dns localhost`, interactive
   `help`/`exit`.
+- [ ] Run Shell Session smoke tests:
+  - `nebula enable` with piped input `no nebula enable` exits 0;
+    `no nebula en` and `exit` also exit 0.
+  - `nebula en` enters the session via prefix; `nebula e` reports
+    ambiguity between `export` and `enable` and exits 2 without execution.
+  - Inside a session, `nebula enable` is rejected as already active and
+    `cd` inside the session does not change the parent shell's cwd.
+  - Child processes inherit the session marker while active and it is
+    restored when the session ends; modifying the marker inside the session
+    does not bypass active-session rejection.
 
 ## 2. Build Python Package (wheel + sdist)
 
@@ -111,5 +121,7 @@ Windows/Linux development environment.
   A Linux standalone executable has not yet been built in this environment.
 - macOS runtime behavior and standalone build remain manual steps on real
   macOS hardware.
-- Python 3.11–3.13 are declared supported (`requires-python >= 3.11`) but were
-  not available for runtime testing; Python 3.14.4/3.14.6 were tested.
+- Python 3.11–3.14 were runtime-tested on Windows (3.11.18, 3.12.16,
+  3.13.18, 3.14.6); Python 3.13.12 was tested on Linux WSL. macOS
+  real-hardware runtime/standalone validation remains a manual step
+  (deferred by the project owner).

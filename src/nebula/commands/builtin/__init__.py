@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from nebula.commands.builtin import (
+    config,
     custom,
     developer,
     file,
     network,
     process,
     security,
+    session,
     shell,
     system,
 )
@@ -29,7 +31,9 @@ def register_builtin_commands(context: BuiltinContext) -> None:
     """Register all built-in command categories and shell built-ins."""
     for module in BUILTIN_CATEGORY_MODULES:
         module.register(context)
+    config.register(context)
     shell.register(context)
+    session.register(context)
 
 
 __all__ = [

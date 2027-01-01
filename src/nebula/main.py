@@ -16,6 +16,7 @@ EXIT_USAGE_ERROR = 2
 
 HELP_TEXT = f"""usage: {PROGRAM_NAME} [--version] [--help]
        {PROGRAM_NAME} [command [arguments...]]
+       {PROGRAM_NAME} enable
 
 Nebula - Cross-platform CLI command interpreter.
 
@@ -24,6 +25,8 @@ options:
   -V, --version   Show version information and exit
 
 Without arguments, Nebula enters the interactive shell.
+Use 'nebula enable' to enter the interactive shell and 'no nebula enable'
+or 'exit' to leave it.
 """
 
 
