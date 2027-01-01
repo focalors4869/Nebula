@@ -146,7 +146,8 @@ def test_recursive_enable_rejected_but_no_nebula_enable_exits():
     assert context.session_control.active is False
     assert context.session_control.exit_requested is False
     assert stderr.getvalue().count(SESSION_ALREADY_ACTIVE_MESSAGE) == 2
-    assert "[Resolved] no nebula enable" in stdout.getvalue()
+    assert "NEBULA> nebula enable" in stdout.getvalue()
+    assert "[Resolved]" not in stdout.getvalue()
     assert len(reader.prompts) == 3
 
 
@@ -158,7 +159,7 @@ def test_no_nebula_enable_prefix_exits_shell_immediately():
 
     assert exit_code == 0
     assert context.session_control.active is False
-    assert "[Resolved] no nebula enable" in stdout.getvalue()
+    assert "NEBULA> no nebula enable" in stdout.getvalue()
 
 
 @pytest.mark.parametrize(

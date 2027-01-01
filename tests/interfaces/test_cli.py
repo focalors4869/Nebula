@@ -87,7 +87,7 @@ def test_native_version_query_executes_from_cli(capsys):
     captured = capsys.readouterr()
 
     assert exit_code == 0
-    assert "[Resolved]" in captured.out
+    assert "[Resolved]" not in captured.out
     assert "Python" in captured.out + captured.err
 
 
@@ -107,9 +107,20 @@ def test_unknown_native_command_prompts_and_declines(monkeypatch, capsys):
     captured = capsys.readouterr()
 
     assert exit_code != 0
-    assert "[Resolved]" in captured.out
+    assert "[Resolved]" not in captured.out
     assert "Continue? [y/N]: " in captured.out
     assert "Executing..." not in captured.out
+
+
+def test_unknown_command_cli_reports_spelling_hint(capsys):
+    exit_code = main(["pign", "1.1.1.1"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 127
+    assert captured.out == ""
+    assert "Unknown command: pign" in captured.err
+    assert "Please check the spelling and type the command again." in captured.err
+    assert "WARNING: Unknown native command" not in captured.err
 
 
 def test_unsupported_platform_error_is_reported(monkeypatch, capsys):

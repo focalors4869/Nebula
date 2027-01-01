@@ -31,7 +31,7 @@ def test_write_out_falls_back_for_unencodable_cp1252_text():
     assert outcome.exit_code == 0
     text = out_buffer.getvalue().decode("cp1252")
     expected_escaped = "ไฟล์".encode("ascii", "backslashreplace").decode("ascii")
-    assert text == f"Executing...\ncafé {expected_escaped}\n"
+    assert text == f"café {expected_escaped}\n"
 
 
 def test_write_err_falls_back_for_unencodable_cp1252_text():
@@ -112,7 +112,7 @@ def test_utf8_stream_output_remains_unchanged():
     stdout.flush()
 
     assert outcome.exit_code == 0
-    assert out_buffer.getvalue().decode("utf-8") == "Executing...\nสวัสดี café 🚀\n"
+    assert out_buffer.getvalue().decode("utf-8") == "สวัสดี café 🚀\n"
 
 
 def test_unrelated_output_error_is_not_swallowed():

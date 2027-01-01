@@ -49,7 +49,7 @@ def test_session_hierarchical_prefix_abbreviations_and_inverse_exit():
     assert exit_code == 0
     assert context.session_control.active is False
     assert SESSION_ALREADY_ACTIVE_MESSAGE in stderr.getvalue()
-    assert "[Resolved] no nebula enable" in stdout.getvalue()
+    assert "NEBULA> no nebula enable" in stdout.getvalue()
 
 
 def test_session_exact_and_prefix_are_not_shadowed_by_other_commands():
@@ -60,4 +60,4 @@ def test_session_exact_and_prefix_are_not_shadowed_by_other_commands():
     assert exit_code == 0
     assert context.session_control.active is False
     assert SESSION_ALREADY_ACTIVE_MESSAGE in stderr.getvalue()
-    assert "[Resolved] no nebula enable" in stdout.getvalue()
+    assert "NEBULA> no nebula enable" in stdout.getvalue()

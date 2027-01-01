@@ -2,8 +2,8 @@ import pytest
 
 from nebula.utils.formatter import (
     MASK,
-    format_native_preview,
-    format_resolved_preview,
+    format_command_text,
+    format_native_command_text,
     mask_sensitive_arguments,
 )
 
@@ -32,24 +32,31 @@ def test_mask_does_not_leak_secret_value():
     assert MASK in masked[0]
 
 
-def test_format_resolved_preview():
-    assert format_resolved_preview(("network", "ip")) == "[Resolved] network ip"
-    assert format_resolved_preview(("mkdir",), ("cli",), negated=True) == "[Resolved] no mkdir cli"
+def test_format_command_text():
+    assert format_command_text(("mkdir",)) == "mkdir"
+    assert format_command_text(("mkdir",), ("my folder",)) == "mkdir 'my folder'"
+    assert format_command_text(("mkdir",), ("cli",), negated=True) == "no mkdir cli"
 
 
-def test_format_resolved_preview_quotes_arguments_with_spaces():
-    preview = format_resolved_preview(("file", "list"), ("my folder",))
+def test_format_command_text_masks_sensitive_arguments():
+    formatted = format_command_text(
+        ("login",),
+        ("--password=secret-value", "--token", "hidden"),
+    )
 
-    assert preview.startswith("[Resolved] file list ")
-    assert "my folder" in preview
+    assert formatted == "login --password=*** --token ***"
+    assert "secret-value" not in formatted
+    assert "hidden" not in formatted
 
 
-def test_format_native_preview_masks_sensitive_arguments():
-    preview = format_native_preview(
+def test_format_native_command_text():
+    formatted = format_native_command_text(
         "python",
         ("script.py", "--token", "secret-value", "--password=hidden"),
     )
 
-    assert preview.startswith("[Resolved] python script.py")
-    assert "secret-value" not in preview
-    assert "hidden" not in preview
+    assert formatted.startswith("python script.py")
+    assert "--token ***" in formatted
+    assert "--password=***" in formatted
+    assert "secret-value" not in formatted
+    assert "hidden" not in formatted

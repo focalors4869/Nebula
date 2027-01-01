@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
     from nebula.commands.aliases.manager import AliasManager
     from nebula.configuration.manager import ConfigManager
     from nebula.plugins.manager import PluginManager
+    from nebula.update.service import UpdateService
 
 
 @dataclass
@@ -54,3 +56,6 @@ class BuiltinContext:
     plugin_manager: PluginManager | None = None
     config_manager: ConfigManager | None = None
     session_control: SessionControl = field(default_factory=SessionControl)
+    update_service: UpdateService | None = None
+    write_out: Callable[[str], None] | None = None
+    confirm: Callable[[str], bool] | None = None

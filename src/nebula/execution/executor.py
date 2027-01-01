@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 import sys
 from collections.abc import Callable, Sequence
@@ -9,6 +10,11 @@ from dataclasses import dataclass
 from typing import TextIO
 
 from nebula.commands.aliases.manager import AliasManager
+from nebula.core.native_commands import (
+    NativeCommandCatalog,
+    NativeResolutionKind,
+    native_catalog_for_platform,
+)
 from nebula.core.parser import (
     ParsedCommand,
     ParseError,
@@ -21,6 +27,7 @@ from nebula.core.resolver import (
     CommandResolver,
     ResolutionResult,
     ResolutionStatus,
+    format_ambiguous_message,
 )
 from nebula.core.tokenizer import TokenizationError
 from nebula.execution.native import build_native_command
@@ -28,6 +35,7 @@ from nebula.execution.process import (
     ExecutableNotFoundError,
     ProcessCancelledError,
     ProcessExecutionError,
+    resolve_executable,
     run_process,
 )
 from nebula.security.confirmation import request_confirmation
@@ -36,7 +44,10 @@ from nebula.security.validator import (
     UnknownNativePolicy,
     ValidationDecision,
 )
-from nebula.utils.formatter import format_native_preview, format_resolved_preview
+from nebula.utils.formatter import (
+    format_command_text,
+    format_native_command_text,
+)
 
 EXIT_SUCCESS = 0
 EXIT_ERROR = 1
@@ -52,6 +63,7 @@ ANSI_RED = "\x1b[31m"
 ANSI_CYAN = "\x1b[36m"
 ANSI_GREEN = "\x1b[32m"
 ANSI_YELLOW = "\x1b[33m"
+ANSI_WHITE = "\x1b[37m"
 
 
 def _write_stream_text(stream: TextIO, text: str) -> None:
@@ -113,6 +125,8 @@ class ExecutionEngine:
         stdout: TextIO | None = None,
         stderr: TextIO | None = None,
         confirm: Callable[[str], bool] | None = None,
+        native_catalog: NativeCommandCatalog | None = None,
+        resolved_command_prefix: str | None = None,
     ) -> None:
         self._registry = registry
         self._settings = settings or ExecutionSettings()
@@ -121,6 +135,10 @@ class ExecutionEngine:
         self._stdout = stdout
         self._stderr = stderr
         self._confirm = confirm
+        self._native_catalog = (
+            native_catalog if native_catalog is not None else native_catalog_for_platform()
+        )
+        self._resolved_command_prefix = resolved_command_prefix
 
     def execute_line(self, line: str) -> ExecutionOutcome:
         """Parse and execute a command line."""
@@ -182,10 +200,25 @@ class ExecutionEngine:
                 self._write_err(f"{NEGATION_NOT_SUPPORTED_MESSAGE}\n")
                 return ExecutionOutcome(EXIT_ERROR)
             if result.path:
-                self._write_err(f"{result.message}\n")
+                unknown_tokens = (*result.path, *result.arguments[:1])
+                self._write_unknown_command(" ".join(unknown_tokens))
                 return ExecutionOutcome(EXIT_NOT_FOUND)
             native_tokens = result.arguments if result.arguments else parsed.tokens
-            return self._execute_native(native_tokens)
+            original_native_tokens = native_tokens
+            native_resolution = self._native_catalog.resolve(native_tokens)
+            if native_resolution.kind is NativeResolutionKind.AMBIGUOUS:
+                self._write_err(format_ambiguous_message(native_resolution.candidates) + "\n")
+                return ExecutionOutcome(EXIT_USAGE_ERROR)
+            if native_resolution.kind is NativeResolutionKind.RESOLVED:
+                native_tokens = native_resolution.tokens
+                from_catalog = True
+            else:
+                from_catalog = False
+            return self._execute_native(
+                native_tokens,
+                original_tokens=original_native_tokens,
+                from_catalog=from_catalog,
+            )
 
         return self._execute_registered(parsed, result)
 
@@ -212,17 +245,19 @@ class ExecutionEngine:
             self._write_err("Error: Inverse operation is not available for this command.\n")
             return ExecutionOutcome(EXIT_ERROR)
 
-        if self._settings.preview:
-            preview = format_resolved_preview(
-                result.path,
-                result.arguments,
-                negated=parsed.negated,
+        canonical_tokens = (("no",) if parsed.negated else ()) + result.path + result.arguments
+        entered_tokens = (("no",) if parsed.negated else ()) + parsed.tokens
+        if not _same_tokens(canonical_tokens, entered_tokens):
+            self._show_resolved_command(
+                format_command_text(
+                    result.path,
+                    result.arguments,
+                    negated=parsed.negated,
+                )
             )
-            self._write_out(self._style(preview, ANSI_CYAN) + "\n")
         if not self._handle_confirmation(decision):
             return ExecutionOutcome(EXIT_ERROR, declined=True)
 
-        self._write_out(self._style("Executing...", ANSI_GREEN) + "\n")
         try:
             handler_result = handler(*result.arguments)
         except ExecutableNotFoundError as exc:
@@ -276,25 +311,79 @@ class ExecutionEngine:
             return True
         return self._confirm_action(self._style(decision.warning, ANSI_YELLOW))
 
-    def _execute_native(self, tokens: tuple[str, ...]) -> ExecutionOutcome:
+    def _flush_stream(self, stream: TextIO) -> None:
+        flush = getattr(stream, "flush", None)
+        if callable(flush):
+            try:
+                flush()
+            except OSError:
+                pass
+
+    def _show_resolved_command(self, command_text: str) -> None:
+        if self._resolved_command_prefix is None or not self._settings.preview:
+            return
+        line = f"{self._resolved_command_prefix}{command_text}"
+        self._write_out(self._style(line, ANSI_GREEN) + "\n")
+        self._flush_stream(self._stdout if self._stdout is not None else sys.stdout)
+
+    def _write_unknown_command(self, command: str) -> None:
+        stream = self._stderr if self._stderr is not None else sys.stderr
+        message = (
+            f"Unknown command: {command}\nPlease check the spelling and type the command again.\n"
+        )
+        _write_stream_text(stream, self._style(message, ANSI_WHITE))
+        self._flush_stream(stream)
+
+    def _execute_native(
+        self,
+        tokens: tuple[str, ...],
+        *,
+        original_tokens: tuple[str, ...] | None = None,
+        from_catalog: bool = False,
+    ) -> ExecutionOutcome:
         native = build_native_command(tokens)
+        if (
+            not from_catalog
+            and "\x00" not in native.executable
+            and not _executable_exists(native.executable)
+        ):
+            self._write_unknown_command(native.executable)
+            return ExecutionOutcome(EXIT_NOT_FOUND)
         decision = self._validator.validate_native(native)
         if not decision.allowed:
             self._write_err(f"Error: {decision.reason}\n")
             return ExecutionOutcome(EXIT_ERROR)
 
-        if self._settings.preview:
-            preview = format_native_preview(native.executable, native.arguments)
-            self._write_out(self._style(preview, ANSI_CYAN) + "\n")
+        entered_tokens = original_tokens if original_tokens is not None else tokens
+        if not _same_tokens(entered_tokens, tokens):
+            self._show_resolved_command(
+                format_native_command_text(native.executable, native.arguments)
+            )
         if not self._handle_confirmation(decision):
             return ExecutionOutcome(EXIT_ERROR, declined=True)
 
-        self._write_out(self._style("Executing...", ANSI_GREEN) + "\n")
+        def stream_stdout(text: str) -> None:
+            self._write_out(text)
+            self._flush_stream(self._stdout if self._stdout is not None else sys.stdout)
+
+        def stream_stderr(text: str) -> None:
+            self._write_err(text)
+            self._flush_stream(self._stderr if self._stderr is not None else sys.stderr)
+
+        process_args = [native.executable, *native.arguments]
         try:
-            process_result = run_process(
-                [native.executable, *native.arguments],
-                timeout=self._settings.timeout,
-            )
+            if _supports_stream_callbacks(run_process):
+                process_result = run_process(
+                    process_args,
+                    timeout=self._settings.timeout,
+                    on_stdout=stream_stdout,
+                    on_stderr=stream_stderr,
+                )
+            else:
+                process_result = run_process(
+                    process_args,
+                    timeout=self._settings.timeout,
+                )
         except ExecutableNotFoundError as exc:
             self._write_err(f"Error: {exc}\n")
             return ExecutionOutcome(EXIT_NOT_FOUND)
@@ -315,3 +404,27 @@ class ExecutionEngine:
             return ExecutionOutcome(EXIT_TIMEOUT, timed_out=True)
 
         return ExecutionOutcome(process_result.returncode)
+
+
+def _executable_exists(executable: str) -> bool:
+    try:
+        resolve_executable(executable)
+    except (ExecutableNotFoundError, OSError):
+        return False
+    return True
+
+
+def _same_tokens(entered: Sequence[str], canonical: Sequence[str]) -> bool:
+    return len(entered) == len(canonical) and all(
+        left.casefold() == right.casefold() for left, right in zip(entered, canonical, strict=True)
+    )
+
+
+def _supports_stream_callbacks(runner: Callable[..., object]) -> bool:
+    try:
+        parameters = inspect.signature(runner).parameters
+    except (TypeError, ValueError):
+        return False
+    if "on_stdout" in parameters and "on_stderr" in parameters:
+        return True
+    return any(parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())

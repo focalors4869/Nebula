@@ -53,21 +53,27 @@ def mask_sensitive_arguments(arguments: Sequence[str]) -> tuple[str, ...]:
     return tuple(masked)
 
 
-def format_resolved_preview(
+def _format_display_token(token: str) -> str:
+    if token == MASK or token.endswith(f"={MASK}"):
+        return token
+    return shlex.quote(token)
+
+
+def format_command_text(
     path: Sequence[str],
     arguments: Sequence[str] = (),
     *,
     negated: bool = False,
 ) -> str:
-    """Format the resolved form of a registered Nebula command."""
+    """Format a registered command line with safely quoted, masked arguments."""
     parts = [*path]
     if negated:
         parts.insert(0, "no")
     parts.extend(mask_sensitive_arguments(arguments))
-    return f"[Resolved] {shlex.join(parts)}"
+    return " ".join(_format_display_token(part) for part in parts)
 
 
-def format_native_preview(executable: str, arguments: Sequence[str] = ()) -> str:
-    """Format a native command with safely quoted, masked arguments."""
+def format_native_command_text(executable: str, arguments: Sequence[str] = ()) -> str:
+    """Format a native command line with safely quoted, masked arguments."""
     parts = [executable, *mask_sensitive_arguments(arguments)]
-    return f"[Resolved] {shlex.join(parts)}"
+    return " ".join(_format_display_token(part) for part in parts)

@@ -30,6 +30,7 @@ from nebula.commands.builtin.session import (
 from nebula.configuration.schema import ConfigError
 from nebula.core.completion import CompletionEngine
 from nebula.core.matcher import MatchKind, match_command
+from nebula.core.native_commands import native_catalog_for_platform
 from nebula.core.parser import ParsedCommand, ParseError, parse_command_line
 from nebula.core.registry import Command, CommandRegistry
 from nebula.core.resolver import (
@@ -40,6 +41,7 @@ from nebula.core.resolver import (
 from nebula.core.tokenizer import TokenizationError, tokenize
 from nebula.execution.executor import ExecutionEngine, ExecutionSettings
 from nebula.runtime import Runtime, build_runtime
+from nebula.security.confirmation import AFFIRMATIVE_ANSWERS
 from nebula.utils.history import SanitizedFileHistory, default_history_path
 from nebula.utils.platform import UnsupportedPlatformError
 
@@ -133,13 +135,15 @@ class NebulaCompleter(Completer):
             document.text,
             document.cursor_position,
         )
-        for candidate in candidates:
-            yield PromptCompletion(
-                text=candidate.text,
-                start_position=candidate.start_position,
-                display=candidate.display or candidate.text,
-                display_meta=candidate.display_meta or candidate.description,
-            )
+        if len(candidates) != 1:
+            return
+        candidate = candidates[0]
+        yield PromptCompletion(
+            text=candidate.text,
+            start_position=candidate.start_position,
+            display=candidate.display or candidate.text,
+            display_meta=candidate.display_meta or candidate.description,
+        )
 
 
 class InteractiveShell:
@@ -194,11 +198,13 @@ class InteractiveShell:
                 stdout=stdout,
                 stderr=stderr,
                 confirm=confirm,
+                resolved_command_prefix=PROMPT,
             )
 
         self._completion_engine = completion_engine or CompletionEngine(
             self._registry,
             alias_manager=self._alias_manager,
+            native_catalog=native_catalog_for_platform(),
         )
         self._history: History = (
             history
@@ -323,6 +329,11 @@ class InteractiveShell:
                 seen.add(shell_command)
         lines = ["Available commands:"]
         lines.extend(f"  {name}" for name in names)
+        native_names = [spec.name for spec in native_catalog_for_platform().commands]
+        if native_names:
+            lines.append("")
+            lines.append("Native commands:")
+            lines.extend(f"  {name}" for name in native_names)
         return "\n".join(lines)
 
     def _format_command_info(self, command: Command, path: tuple[str, ...]) -> str:
@@ -490,6 +501,7 @@ def run_interactive_shell(runtime: Runtime | None = None) -> int:
     completion_engine = CompletionEngine(
         runtime.registry,
         alias_manager=runtime.alias_manager,
+        native_catalog=native_catalog_for_platform(),
     )
     runtime.plugin_manager.register_completion_providers(completion_engine)
     shell = InteractiveShell(
@@ -499,4 +511,17 @@ def run_interactive_shell(runtime: Runtime | None = None) -> int:
         session_control=runtime.session_control,
         completion_engine=completion_engine,
     )
+    context = runtime.builtin_context
+    if context.write_out is None:
+        context.write_out = shell._write_out
+    if context.confirm is None:
+
+        def _interactive_confirm(prompt: str) -> bool:
+            try:
+                answer = shell._read_line(prompt)
+            except (EOFError, KeyboardInterrupt):
+                return False
+            return answer.strip().lower() in AFFIRMATIVE_ANSWERS
+
+        context.confirm = _interactive_confirm
     return shell.run()

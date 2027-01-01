@@ -1,3 +1,4 @@
+import sys
 from io import StringIO
 
 from nebula.commands.aliases.manager import AliasManager
@@ -78,12 +79,12 @@ def test_exact_match_priority_over_prefix_and_case_insensitivity():
 
     outcome, stdout, stderr = run_line(registry, "test arg")
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\ntest:('arg',)\n"
+    assert stdout == "test:('arg',)\n"
     assert stderr == ""
 
     outcome, stdout, stderr = run_line(registry, "testi arg")
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\ntesting:('arg',)\n"
+    assert stdout == "testing:('arg',)\n"
 
     calls.clear()
     outcome, stdout, stderr = run_line(registry, "tes")
@@ -96,10 +97,10 @@ def test_exact_match_priority_over_prefix_and_case_insensitivity():
 
     outcome, stdout, stderr = run_line(registry, "TEST value")
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\ntest:('value',)\n"
+    assert stdout == "test:('value',)\n"
     outcome, stdout, stderr = run_line(registry, "TeStInG value")
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\ntesting:('value',)\n"
+    assert stdout == "testing:('value',)\n"
 
 
 def test_hierarchical_token_by_token_prefix_matching_and_branch_isolation():
@@ -133,7 +134,7 @@ def test_hierarchical_token_by_token_prefix_matching_and_branch_isolation():
     for line, expected in cases:
         outcome, stdout, stderr = run_line(registry, line)
         assert outcome.exit_code == 0, (line, stderr)
-        assert stdout == "Executing...\n" + expected, (line, stdout)
+        assert stdout == "" + expected, (line, stdout)
         assert stderr == ""
 
     calls.clear()
@@ -164,15 +165,15 @@ def test_multiple_hierarchy_levels_preserve_arguments_and_scope():
 
     outcome, stdout, stderr = run_line(registry, "ap co sh")
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\napp config show:()\n"
+    assert stdout == "app config show:()\n"
 
     outcome, stdout, stderr = run_line(registry, "ap o sh")
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\napp other show:()\n"
+    assert stdout == "app other show:()\n"
 
     outcome, stdout, stderr = run_line(registry, 'ap co sh "my argument"')
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\napp config show:('my argument',)\n"
+    assert stdout == "app config show:('my argument',)\n"
 
     calls.clear()
     outcome, stdout, stderr = run_line(registry, "ap co s")
@@ -213,7 +214,7 @@ def test_hierarchical_prefix_negation_uses_inverse_handler():
 
     outcome, stdout, stderr = run_line(registry, "mk dir", confirm=lambda _: True)
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\ncreated:('dir',)\n"
+    assert stdout == "created:('dir',)\n"
 
     outcome, stdout, stderr = run_line(
         registry,
@@ -221,7 +222,7 @@ def test_hierarchical_prefix_negation_uses_inverse_handler():
         confirm=lambda warning: True,
     )
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\nremoved:('dir',)\n"
+    assert stdout == "removed:('dir',)\n"
     assert inverse_calls == [("dir",)]
 
     outcome, stdout, stderr = run_line(
@@ -230,7 +231,7 @@ def test_hierarchical_prefix_negation_uses_inverse_handler():
         confirm=lambda warning: True,
     )
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\nremoved:('dir',)\n"
+    assert stdout == "removed:('dir',)\n"
     assert inverse_calls == [("dir",), ("dir",)]
 
     outcome, stdout, stderr = run_line(
@@ -316,7 +317,7 @@ def test_alias_fallback_expands_to_hierarchical_prefix_and_preserves_negation():
         alias_manager=alias_manager,
     )
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\nsys-info:('arg',)\n"
+    assert stdout == "sys-info:('arg',)\n"
 
     outcome, stdout, stderr = run_line(
         registry,
@@ -325,7 +326,7 @@ def test_alias_fallback_expands_to_hierarchical_prefix_and_preserves_negation():
         confirm=lambda warning: True,
     )
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\nremoved:('dir',)\n"
+    assert stdout == "removed:('dir',)\n"
     assert inverse_calls == [("dir",)]
 
 
@@ -344,7 +345,7 @@ def test_native_pass_through_still_works_after_alias_stage(monkeypatch):
     monkeypatch.setattr("nebula.execution.executor.run_process", fake_run_process)
     outcome, stdout, stderr = run_line(
         registry,
-        "unknown-native-tool arg",
+        f'"{sys.executable}" arg',
         alias_manager=alias_manager,
         settings=ExecutionSettings(
             preview=False,
@@ -353,5 +354,5 @@ def test_native_pass_through_still_works_after_alias_stage(monkeypatch):
     )
 
     assert outcome.exit_code == 0
-    assert stdout == "Executing...\nnative-output\n"
-    assert recorded == [(["unknown-native-tool", "arg"], 30.0)]
+    assert stdout == "native-output\n"
+    assert recorded == [([sys.executable, "arg"], 30.0)]

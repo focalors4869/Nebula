@@ -1,105 +1,42 @@
-from stub_adapter import StubAdapter, walk_commands
+from stub_adapter import build_builtin_engine, walk_commands
 
-from nebula.commands.builtin import BuiltinContext, register_builtin_commands
-from nebula.commands.builtin.context import SessionControl
-from nebula.core.registry import CommandRegistry
 from nebula.security.risk import RiskLevel
 
 EXPECTED_COMMAND_PATHS = {
-    "network ip",
-    "network dns",
-    "network interfaces",
-    "network ping",
-    "network traceroute",
-    "network arp",
-    "network connections",
-    "network route",
-    "network resolve",
-    "network wifi",
-    "system info",
-    "system cpu",
-    "system memory",
-    "system disk",
-    "system uptime",
-    "system services",
-    "system logs",
-    "file list",
-    "file cd",
-    "file mkdir",
-    "file copy",
-    "file move",
-    "file delete",
-    "file find",
-    "file hash",
-    "file tree",
     "mkdir",
-    "process list",
-    "process info",
-    "process search",
-    "process terminate",
-    "security ports",
-    "security firewall",
-    "security diagnose",
-    "security info",
-    "dev git",
-    "dev python",
-    "dev node",
-    "dev npm",
-    "dev docker",
-    "developer git",
-    "developer python",
-    "developer node",
-    "developer npm",
-    "developer docker",
-    "custom commands",
-    "custom aliases",
-    "custom plugins",
-    "config show",
-    "config validate",
     "cd",
     "export",
     "set",
+    "nebula enable",
+    "update",
+}
+
+REMOVED_WRAPPER_ROOTS = {
+    "network",
+    "system",
+    "file",
+    "process",
+    "security",
+    "dev",
+    "developer",
+    "custom",
+    "config",
 }
 
 
-def build_registry():
-    registry = CommandRegistry()
-    context = BuiltinContext(
-        registry=registry,
-        adapter=StubAdapter(),
-        timeout=5.0,
-        session_control=SessionControl(),
-    )
-    register_builtin_commands(context)
-    return registry
-
-
-def test_all_seven_categories_are_registered():
-    registry = build_registry()
+def test_only_framework_commands_are_registered():
+    _, _, _, context, _ = build_builtin_engine()
+    registry = context.registry
+    paths = {" ".join(path) for path, _ in walk_commands(registry.root_commands())}
     root_names = {command.name for command in registry.root_commands()}
 
-    assert {
-        "network",
-        "system",
-        "file",
-        "process",
-        "security",
-        "dev",
-        "developer",
-        "custom",
-    } <= root_names
-    assert "mkdir" in root_names
+    assert paths == EXPECTED_COMMAND_PATHS
+    assert not (root_names & REMOVED_WRAPPER_ROOTS)
 
 
-def test_expected_builtin_commands_exist():
-    registry = build_registry()
-    paths = {" ".join(path) for path, _ in walk_commands(registry.root_commands())}
-
-    assert EXPECTED_COMMAND_PATHS <= paths
-
-
-def test_every_builtin_command_has_complete_metadata():
-    registry = build_registry()
+def test_every_framework_command_has_complete_metadata():
+    _, _, _, context, _ = build_builtin_engine()
+    registry = context.registry
 
     for path, command in walk_commands(registry.root_commands()):
         metadata = command.metadata
@@ -119,36 +56,13 @@ def test_every_builtin_command_has_complete_metadata():
 
 
 def test_mkdir_negation_has_dangerous_inverse_risk():
-    registry = build_registry()
+    _, _, _, context, _ = build_builtin_engine()
     commands = {
-        " ".join(path): command for path, command in walk_commands(registry.root_commands())
+        " ".join(path): command for path, command in walk_commands(context.registry.root_commands())
     }
 
-    for name in ("mkdir", "file mkdir"):
-        metadata = commands[name].metadata
-        assert metadata.risk_level is RiskLevel.MODERATE
-        assert metadata.supports_negation is True
-        assert metadata.inverse_risk_level is RiskLevel.DANGEROUS
-        assert metadata.required_arguments == ("path",)
-
-
-def test_dangerous_commands_are_marked_dangerous():
-    registry = build_registry()
-    commands = {
-        " ".join(path): command for path, command in walk_commands(registry.root_commands())
-    }
-
-    assert commands["file delete"].metadata.risk_level is RiskLevel.DANGEROUS
-    assert commands["process terminate"].metadata.risk_level is RiskLevel.DANGEROUS
-    assert commands["file delete"].metadata.supports_negation is False
-    assert commands["process terminate"].metadata.supports_negation is False
-
-
-def test_developer_commands_require_confirmation():
-    registry = build_registry()
-    commands = {
-        " ".join(path): command for path, command in walk_commands(registry.root_commands())
-    }
-
-    for tool in ("git", "python", "node", "npm", "docker"):
-        assert commands[f"dev {tool}"].metadata.risk_level is RiskLevel.UNKNOWN
+    metadata = commands["mkdir"].metadata
+    assert metadata.risk_level is RiskLevel.MODERATE
+    assert metadata.supports_negation is True
+    assert metadata.inverse_risk_level is RiskLevel.DANGEROUS
+    assert metadata.required_arguments == ("path",)

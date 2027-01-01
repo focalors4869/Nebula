@@ -28,7 +28,7 @@ def safe_metadata(**kwargs):
     return CommandMetadata(risk_level=RiskLevel.SAFE, **kwargs)
 
 
-def make_engine(registry=None, *, settings=None, confirm=None):
+def make_engine(registry=None, *, settings=None, confirm=None, resolved_command_prefix=None):
     stdout = StringIO()
     stderr = StringIO()
     engine = ExecutionEngine(
@@ -37,6 +37,7 @@ def make_engine(registry=None, *, settings=None, confirm=None):
         stdout=stdout,
         stderr=stderr,
         confirm=confirm,
+        resolved_command_prefix=resolved_command_prefix,
     )
     return engine, stdout, stderr
 
@@ -56,7 +57,7 @@ def test_registered_command_executes_and_prints_preview():
 
     assert outcome.exit_code == EXIT_SUCCESS
     assert calls == [("hello", "world")]
-    assert stdout.getvalue() == "[Resolved] echo hello world\nExecuting...\ndone\n"
+    assert stdout.getvalue() == "done\n"
     assert stderr.getvalue() == ""
 
 
@@ -126,7 +127,7 @@ def test_dangerous_registered_command_declined():
     assert outcome.exit_code == EXIT_ERROR
     assert calls == []
     assert warnings == [DANGEROUS_WARNING]
-    assert stdout.getvalue() == "[Resolved] delete file\n"
+    assert stdout.getvalue() == ""
     assert stderr.getvalue() == ""
 
 
@@ -144,8 +145,7 @@ def test_dangerous_registered_command_confirmed():
 
     assert outcome.exit_code == EXIT_SUCCESS
     assert calls == [("file",)]
-    assert "Executing...\n" in stdout.getvalue()
-    assert stdout.getvalue().endswith("deleted\n")
+    assert stdout.getvalue() == "deleted\n"
 
 
 def test_unknown_registered_command_requires_confirmation():
@@ -161,7 +161,7 @@ def test_unknown_registered_command_requires_confirmation():
 
     assert outcome.declined is True
     assert warnings == [UNKNOWN_REGISTERED_WARNING]
-    assert stdout.getvalue() == "[Resolved] mystery\n"
+    assert stdout.getvalue() == ""
 
 
 def test_safe_command_does_not_ask_for_confirmation():
@@ -251,7 +251,7 @@ def test_negated_registered_command_uses_inverse_handler():
     assert outcome.exit_code == EXIT_SUCCESS
     assert normal_calls == []
     assert inverse_calls == [("cli",)]
-    assert stdout.getvalue() == "[Resolved] no mkdir cli\nExecuting...\nremoved\n"
+    assert stdout.getvalue() == "removed\n"
 
 
 def test_negated_command_without_inverse_handler_is_rejected():
@@ -306,8 +306,6 @@ def test_safe_native_command_executes():
     outcome = engine.execute_argv([sys.executable, "--version"])
 
     assert outcome.exit_code == EXIT_SUCCESS
-    assert stdout.getvalue().startswith("[Resolved] ")
-    assert "Executing...\n" in stdout.getvalue()
     assert "Python" in stdout.getvalue() + stderr.getvalue()
 
 
@@ -336,16 +334,39 @@ def test_native_invalid_arguments_return_nonzero_exit_code():
     assert stderr.getvalue() != ""
 
 
-def test_native_missing_executable_is_reported():
+def test_unknown_command_is_reported():
     settings = ExecutionSettings(unknown_native_policy=UnknownNativePolicy.ALLOW)
     engine, stdout, stderr = make_engine(settings=settings)
 
     outcome = engine.execute_argv(["nebula-definitely-not-real-executable-xyz"])
 
     assert outcome.exit_code == EXIT_NOT_FOUND
-    assert "Error: Executable not found: nebula-definitely-not-real-executable-xyz" in (
-        stderr.getvalue()
+    assert stdout.getvalue() == ""
+    assert "Unknown command: nebula-definitely-not-real-executable-xyz" in stderr.getvalue()
+    assert "Please check the spelling and type the command again." in stderr.getvalue()
+    assert "Executable not found" not in stderr.getvalue()
+
+
+def test_unknown_command_is_white_and_skips_confirmation(monkeypatch):
+    def fail_run_process(*args, **kwargs):
+        raise AssertionError("unknown command must not execute")
+
+    monkeypatch.setattr("nebula.execution.executor.run_process", fail_run_process)
+    engine, stdout, stderr = make_engine(
+        settings=ExecutionSettings(color=True),
+        confirm=lambda warning: pytest.fail("unknown command must not ask for confirmation"),
     )
+
+    outcome = engine.execute_argv(["pign", "1.1.1.1"])
+
+    assert outcome.exit_code == EXIT_NOT_FOUND
+    assert stdout.getvalue() == ""
+    assert stderr.getvalue() == (
+        "\x1b[37mUnknown command: pign\n"
+        "Please check the spelling and type the command again.\n"
+        "\x1b[0m"
+    )
+    assert "WARNING: Unknown native command" not in stderr.getvalue()
 
 
 def test_native_timeout_is_reported():
@@ -370,7 +391,7 @@ def test_native_cancellation_is_reported(monkeypatch):
     settings = ExecutionSettings(unknown_native_policy=UnknownNativePolicy.ALLOW)
     engine, stdout, stderr = make_engine(settings=settings)
 
-    outcome = engine.execute_argv(["mystery-tool"])
+    outcome = engine.execute_argv([sys.executable, "-c", "pass"])
 
     assert outcome.cancelled is True
     assert outcome.exit_code == EXIT_CANCELLED
@@ -388,8 +409,8 @@ def test_dangerous_native_command_declined():
     assert outcome.declined is True
     assert outcome.exit_code == EXIT_ERROR
     assert warnings == [DANGEROUS_WARNING]
-    assert "[Resolved] rm -rf nebula-nonexistent-target" in stdout.getvalue()
-    assert "Executing..." not in stdout.getvalue()
+    assert stdout.getvalue() == ""
+    assert "[Resolved]" not in stdout.getvalue()
 
 
 def test_dangerous_native_command_confirmed(monkeypatch):
@@ -406,7 +427,7 @@ def test_dangerous_native_command_confirmed(monkeypatch):
 
     assert outcome.exit_code == EXIT_SUCCESS
     assert recorded == [["rm", "-rf", "target"]]
-    assert "Executing...\n" in stdout.getvalue()
+    assert stdout.getvalue() == ""
 
 
 def test_unknown_native_confirmation_declined(monkeypatch):
@@ -420,7 +441,7 @@ def test_unknown_native_confirmation_declined(monkeypatch):
         confirm=lambda warning: warnings.append(warning) or False,
     )
 
-    outcome = engine.execute_argv(["mystery-tool"])
+    outcome = engine.execute_argv([sys.executable, "-c", "pass"])
 
     assert outcome.declined is True
     assert warnings == [UNKNOWN_NATIVE_WARNING]
@@ -440,10 +461,10 @@ def test_unknown_native_allow_policy_executes_without_confirmation(monkeypatch):
         confirm=lambda warning: pytest.fail("ALLOW policy must not ask"),
     )
 
-    outcome = engine.execute_argv(["mystery-tool"])
+    outcome = engine.execute_argv([sys.executable, "-c", "print('mystery output')"])
 
     assert outcome.exit_code == EXIT_SUCCESS
-    assert recorded == [["mystery-tool"]]
+    assert recorded == [[sys.executable, "-c", "print('mystery output')"]]
     assert "mystery output\n" in stdout.getvalue()
 
 
@@ -458,7 +479,7 @@ def test_unknown_native_deny_policy_rejects(monkeypatch):
         confirm=lambda warning: pytest.fail("DENY policy must not ask"),
     )
 
-    outcome = engine.execute_argv(["mystery-tool"])
+    outcome = engine.execute_argv([sys.executable, "-c", "pass"])
 
     assert outcome.exit_code == EXIT_ERROR
     assert stdout.getvalue() == ""
@@ -493,19 +514,37 @@ def test_command_injection_characters_are_passed_literally():
     assert "hello\nINJECTED" not in stdout.getvalue()
 
 
-def test_sensitive_arguments_are_masked_in_preview_but_passed_to_handler():
+def test_sensitive_arguments_are_masked_in_resolved_line_but_passed_to_handler():
     registry = CommandRegistry()
     calls = []
     registry.register("login", lambda *args: calls.append(args), safe_metadata())
-    engine, stdout, stderr = make_engine(registry)
+    engine, stdout, stderr = make_engine(
+        registry,
+        resolved_command_prefix="NEBULA> ",
+    )
 
-    outcome = engine.execute_line("login --password=secret")
+    outcome = engine.execute_line("log --password=secret")
 
     assert outcome.exit_code == EXIT_SUCCESS
     assert calls == [("--password=secret",)]
-    assert "[Resolved] login " in stdout.getvalue()
-    assert "password=***" in stdout.getvalue()
+    assert stdout.getvalue() == "NEBULA> login --password=***\n"
     assert "secret" not in stdout.getvalue()
+    assert stderr.getvalue() == ""
+
+
+def test_resolved_line_is_not_shown_when_command_is_already_canonical():
+    registry = CommandRegistry()
+    registry.register("echo", lambda *args: "done\n", safe_metadata())
+    engine, stdout, stderr = make_engine(
+        registry,
+        resolved_command_prefix="NEBULA> ",
+    )
+
+    outcome = engine.execute_line("echo hi")
+
+    assert outcome.exit_code == EXIT_SUCCESS
+    assert stdout.getvalue() == "done\n"
+    assert stderr.getvalue() == ""
 
 
 def test_preview_can_be_disabled_by_settings():
@@ -514,12 +553,12 @@ def test_preview_can_be_disabled_by_settings():
     engine, stdout, stderr = make_engine(
         registry,
         settings=ExecutionSettings(preview=False),
+        resolved_command_prefix="NEBULA> ",
     )
 
-    outcome = engine.execute_line("echo hi")
+    outcome = engine.execute_line("ech hi")
 
     assert outcome.exit_code == EXIT_SUCCESS
     assert "[Resolved]" not in stdout.getvalue()
-    assert "Executing...\n" in stdout.getvalue()
-    assert stdout.getvalue().endswith("done\n")
+    assert stdout.getvalue() == "done\n"
     assert stderr.getvalue() == ""

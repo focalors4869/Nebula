@@ -60,7 +60,7 @@ def test_cli_enable_and_no_nebula_enable_exits_zero(tmp_path):
     output = strip_ansi(result.stdout + result.stderr)
 
     assert result.returncode == 0
-    assert "[Resolved] no nebula enable" in output
+    assert "NEBULA> no nebula enable" not in output
     assert "NEBULA>" in result.stdout
 
 
@@ -156,20 +156,20 @@ def test_cd_does_not_change_parent_working_directory(tmp_path):
     work = tmp_path / "work"
     subdir = work / "subdir"
     subdir.mkdir(parents=True)
-    (subdir / "marker.txt").write_text("child only\n", encoding="utf-8")
     parent_cwd = Path.cwd()
     cd_target = shlex.quote(str(subdir))
 
     result = run_cli(
         ["enable"],
         tmp_path,
-        input_text=f"cd {cd_target}\nfile list .\nno nebula enable\n",
+        input_text=f"cd {cd_target}\nmkdir created_here\nno nebula enable\n",
         cwd=work,
     )
     output = strip_ansi(result.stdout + result.stderr)
 
     assert result.returncode == 0
-    assert "marker.txt" in output
+    assert "Directory created: created_here" in output
+    assert (subdir / "created_here").is_dir()
     assert Path.cwd() == parent_cwd
 
 

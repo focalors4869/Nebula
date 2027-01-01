@@ -10,6 +10,10 @@ from typing import Protocol
 
 from nebula.commands.aliases.manager import AliasManager, AliasMatchKind
 from nebula.core.matcher import MatchKind, match_command
+from nebula.core.native_commands import (
+    NativeCommandCatalog,
+    NativeResolutionKind,
+)
 from nebula.core.registry import Command, CommandRegistry
 
 
@@ -177,6 +181,7 @@ class CompletionEngine:
         command_filter: Callable[[Command], bool] | None = None,
         providers: Sequence[CompletionProvider] = (),
         alias_manager: AliasManager | None = None,
+        native_catalog: NativeCommandCatalog | None = None,
     ) -> None:
         self._registry = registry
         self._command_filter = command_filter
@@ -184,6 +189,7 @@ class CompletionEngine:
         self._argument_providers: dict[tuple[str, ...], list[CompletionProvider]] = {}
         self._filesystem_provider = FileSystemCompletionProvider()
         self._alias_manager = alias_manager
+        self._native_catalog = native_catalog
 
     def register_provider(self, provider: CompletionProvider) -> None:
         """Register a provider that runs for command and argument contexts."""
@@ -217,6 +223,20 @@ class CompletionEngine:
             quote_char,
         )
 
+        native_candidates = self._native_candidates(
+            tokens_before,
+            current_word,
+            negated=context.negated,
+        )
+        if native_candidates is not None and tokens_before:
+            return self._finalize(
+                native_candidates,
+                current_word,
+                word_start,
+                quote_char,
+                cursor,
+            )
+
         provided: list[CompletionCandidate] = []
         if not context.is_argument_position:
             for command in context.available_commands:
@@ -240,6 +260,9 @@ class CompletionEngine:
                         )
                     )
 
+        if native_candidates:
+            provided.extend(native_candidates)
+
         for provider in self._providers:
             provided.extend(provider.get_completions(context))
 
@@ -250,6 +273,64 @@ class CompletionEngine:
                 provided.extend(provider.get_completions(context))
 
         return self._finalize(provided, current_word, word_start, quote_char, cursor)
+
+    def _native_candidates(
+        self,
+        tokens_before: tuple[str, ...],
+        current_word: str,
+        *,
+        negated: bool,
+    ) -> tuple[CompletionCandidate, ...] | None:
+        if self._native_catalog is None or negated or not self._native_catalog.commands:
+            return None
+        lookup = current_word.casefold()
+        if not tokens_before:
+            return tuple(
+                CompletionCandidate(spec.name, description=spec.description)
+                for spec in self._native_catalog.commands
+                if spec.name.casefold().startswith(lookup)
+            )
+        expanded, alias_cycle = self._expand_alias_tokens(tokens_before)
+        if alias_cycle or expanded is None:
+            return ()
+        if not expanded:
+            return None
+        root_match = match_command(expanded[0], self._registry.root_commands())
+        if root_match.kind in (
+            MatchKind.EXACT,
+            MatchKind.UNIQUE,
+            MatchKind.AMBIGUOUS,
+        ):
+            return None
+        resolution = self._native_catalog.resolve(expanded)
+        if resolution.kind is NativeResolutionKind.AMBIGUOUS:
+            return ()
+        if resolution.kind is not NativeResolutionKind.RESOLVED:
+            return None
+        spec_name = resolution.tokens[0].casefold()
+        spec = next(
+            command
+            for command in self._native_catalog.commands
+            if command.name.casefold() == spec_name
+        )
+        if not spec.keywords:
+            return None
+        matches = (
+            tuple(keyword for keyword in spec.keywords if keyword.casefold().startswith(lookup))
+            if current_word
+            else spec.keywords
+        )
+        if matches:
+            return tuple(
+                CompletionCandidate(
+                    keyword,
+                    description=f"option for {spec.name}",
+                )
+                for keyword in matches
+            )
+        if current_word.startswith(("-", "/")):
+            return ()
+        return None
 
     def _is_allowed(self, command: Command) -> bool:
         return self._command_filter is None or self._command_filter(command)

@@ -2,6 +2,25 @@
 
 All notable changes to Nebula are documented in this file.
 
+## [Unreleased]
+
+### Native Command Rewrite
+
+- Replaced legacy category wrappers (`network`, `system`, `file`, `process`,
+  `security`, `dev`, `developer`, `custom`, `config`) with original OS
+  commands and a Windows native command catalog (14 commands) supporting
+  Cisco-style token-by-token contextual abbreviation.
+- Added live stdout/stderr streaming for native commands.
+- Added contextual native completion; Tab fills only a unique candidate and
+  leaves ambiguous prefixes unchanged.
+- Replaced `[Resolved]` previews and `Executing...` messages with a green
+  canonical command line shown only when the entered command was abbreviated.
+- Nonexistent commands that match no framework/catalog command or existing OS
+  executable now show a white `Unknown command: <name>` message with a
+  spelling hint (exit 127) without confirmation or execution.
+- Added the `update` command and update subsystem with stable release checks,
+  SHA-256 verification, automatic pip-venv updates, and backup/rollback.
+
 ## [0.1.0] - 2027-01-01
 
 Initial release candidate prepared for review (not published).

@@ -268,9 +268,7 @@ def test_command_execution_through_shell():
     )
 
     assert exit_code == 0
-    assert "[Resolved] echo hi" in stdout
-    assert "Executing..." in stdout
-    assert "done\n" in stdout
+    assert stdout == "done\n"
     assert stderr == ""
 
 
@@ -295,12 +293,23 @@ def test_colored_output_when_enabled():
     _, stdout, stderr, _ = run_shell(
         registry=registry,
         colors=True,
-        lines=["help", "echo hi", "echo hi | more", "exit"],
+        lines=["help", "ech hi", "echo hi | more", "exit"],
     )
 
     assert "\x1b[36m" in stdout
-    assert "\x1b[32mExecuting...\x1b[0m" in stdout
+    assert "\x1b[32mNEBULA> echo hi\x1b[0m" in stdout
     assert "\x1b[31m" in stderr
+
+
+def test_unknown_command_is_white_in_interactive_shell():
+    _, stdout, stderr, _ = run_shell(
+        colors=True,
+        lines=["pign 1.1.1.1", "exit"],
+    )
+
+    assert "\x1b[37mUnknown command: pign\n" in stderr
+    assert "Please check the spelling and type the command again." in stderr
+    assert "WARNING: Unknown native command" not in stderr
 
 
 def test_nebula_completer_adapter():
@@ -312,12 +321,15 @@ def test_nebula_completer_adapter():
         CommandMetadata(description="Shut down", risk_level=RiskLevel.DANGEROUS),
     )
     completer = NebulaCompleter(CompletionEngine(registry))
-    document = Document("sh", cursor_position=2)
+    unique = Document("shu", cursor_position=3)
+    ambiguous = Document("sh", cursor_position=2)
 
-    completions = list(completer.get_completions(document, CompleteEvent()))
+    unique_completions = list(completer.get_completions(unique, CompleteEvent()))
+    ambiguous_completions = list(completer.get_completions(ambiguous, CompleteEvent()))
 
-    assert [completion.text for completion in completions] == ["show", "shutdown"]
-    assert [completion.start_position for completion in completions] == [-2, -2]
+    assert [completion.text for completion in unique_completions] == ["shutdown"]
+    assert [completion.start_position for completion in unique_completions] == [-3]
+    assert ambiguous_completions == []
 
 
 def test_alias_command_lists_and_defines_aliases():

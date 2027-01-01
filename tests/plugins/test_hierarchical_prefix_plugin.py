@@ -49,7 +49,7 @@ def test_plugin_command_hierarchical_prefix_executes_and_completes(make_plugin, 
     outcome = engine.execute_line("net he value")
 
     assert outcome.exit_code == 0
-    assert stdout.getvalue() == "Executing...\nhello:('value',)\n"
+    assert stdout.getvalue() == "hello:('value',)\n"
     assert stderr.getvalue() == ""
 
     completions = CompletionEngine(registry).get_completions("net he", len("net he"))
@@ -81,4 +81,4 @@ def test_plugin_command_case_insensitive_prefix_executes(make_plugin, tmp_path):
     outcome = engine.execute_line("NET HE")
 
     assert outcome.exit_code == 0
-    assert stdout.getvalue() == "Executing...\nhello:()\n"
+    assert stdout.getvalue() == "hello:()\n"

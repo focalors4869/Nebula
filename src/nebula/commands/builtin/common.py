@@ -52,26 +52,3 @@ def usage_error(usage: str) -> CommandResult:
 def error_result(message: str, exit_code: int = 1) -> CommandResult:
     """Return a standard error result."""
     return CommandResult(exit_code=exit_code, stderr=f"Error: {message}\n")
-
-
-def validate_target(value: str) -> str | None:
-    """Validate a host/target value and return an error message if invalid."""
-    if not value:
-        return "Target must not be empty."
-    if value.startswith(("-", "/")):
-        return "Target must not start with '-' or '/'."
-    if any(char.isspace() for char in value):
-        return "Target must not contain whitespace."
-    if "\x00" in value:
-        return "Target must not contain NUL characters."
-    if len(value) > 253:
-        return "Target is too long."
-    return None
-
-
-def parse_pid(value: str) -> int | None:
-    """Parse a positive integer process ID."""
-    if not value.isdigit():
-        return None
-    pid = int(value)
-    return pid if pid > 0 else None

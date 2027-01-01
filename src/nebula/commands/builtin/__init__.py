@@ -2,42 +2,21 @@
 
 from __future__ import annotations
 
-from nebula.commands.builtin import (
-    config,
-    custom,
-    developer,
-    file,
-    network,
-    process,
-    security,
-    session,
-    shell,
-    system,
-)
+from nebula.commands.builtin import mkdir, session, shell, update
 from nebula.commands.builtin.context import BuiltinContext
 
-BUILTIN_CATEGORY_MODULES = (
-    network,
-    system,
-    file,
-    process,
-    security,
-    developer,
-    custom,
-)
 
-
+# Native operating-system commands are resolved through the platform native
+# command catalog rather than legacy wrapper modules.
 def register_builtin_commands(context: BuiltinContext) -> None:
-    """Register all built-in command categories and shell built-ins."""
-    for module in BUILTIN_CATEGORY_MODULES:
-        module.register(context)
-    config.register(context)
+    """Register framework shell commands and native-aware Nebula commands."""
+    mkdir.register(context)
     shell.register(context)
     session.register(context)
+    update.register(context)
 
 
 __all__ = [
-    "BUILTIN_CATEGORY_MODULES",
     "BuiltinContext",
     "register_builtin_commands",
 ]

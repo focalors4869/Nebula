@@ -79,6 +79,24 @@ VERSION_QUERY_EXECUTABLES = frozenset(
 
 VERSION_QUERY_ARGUMENTS = frozenset({("--version",), ("-v",)})
 
+SAFE_NATIVE_EXECUTABLES = frozenset(
+    {
+        "findstr",
+        "hostname",
+        "netstat",
+        "nslookup",
+        "ping",
+        "systeminfo",
+        "tasklist",
+        "tracert",
+        "where",
+        "whoami",
+    }
+)
+_SAFE_IPCONFIG_ARGUMENTS = frozenset({"/all", "/displaydns", "/?"})
+_SAFE_ARP_ARGUMENTS = frozenset({"-a", "-g", "-v", "/?"})
+_SAFE_SC_SUBCOMMANDS = frozenset({"query", "queryex", "/?"})
+
 
 def _normalize_executable(executable: str) -> str:
     name = executable.replace("\\", "/").rsplit("/", 1)[-1].lower()
@@ -116,6 +134,23 @@ def classify_native_command(executable: str, arguments: Sequence[str]) -> Native
 
     if base in VERSION_QUERY_EXECUTABLES and lowered_args in VERSION_QUERY_ARGUMENTS:
         return NativeRiskAssessment(RiskLevel.SAFE, "Version query")
+
+    if base in SAFE_NATIVE_EXECUTABLES:
+        return NativeRiskAssessment(RiskLevel.SAFE, f"Read-only native command: {base}")
+
+    if base == "ipconfig" and all(
+        argument in _SAFE_IPCONFIG_ARGUMENTS for argument in lowered_args
+    ):
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only IP configuration query")
+
+    if base == "arp" and all(argument in _SAFE_ARP_ARGUMENTS for argument in lowered_args):
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only ARP table query")
+
+    if base == "route" and lowered_args[:1] == ("print",):
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only route table query")
+
+    if base == "sc" and lowered_args[:1] and lowered_args[0] in _SAFE_SC_SUBCOMMANDS:
+        return NativeRiskAssessment(RiskLevel.SAFE, "Read-only service query")
 
     if base in MODERATE_NATIVE_EXECUTABLES:
         return NativeRiskAssessment(

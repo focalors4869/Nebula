@@ -57,7 +57,7 @@ def test_alias_preserves_arguments():
 
     assert outcome.exit_code == 0
     assert seen == [("--long", "my folder")]
-    assert "[Resolved] file list --long 'my folder'" in output.getvalue()
+    assert output.getvalue() == ""
 
 
 def test_alias_chain_expands_to_command():

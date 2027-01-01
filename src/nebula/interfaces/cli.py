@@ -16,6 +16,7 @@ from nebula.core.resolver import format_ambiguous_message
 from nebula.execution.executor import ExecutionEngine, ExecutionSettings
 from nebula.interfaces.interactive import run_interactive_shell
 from nebula.runtime import Runtime, build_runtime
+from nebula.security.confirmation import confirm_prompt
 from nebula.utils.platform import UnsupportedPlatformError
 
 EXIT_ERROR = 1
@@ -101,6 +102,8 @@ def run_native_invocation(
         print(f"Error: {exc}", file=sys.stderr)
         return EXIT_ERROR
 
+    _wire_update_callbacks(runtime)
+
     try:
         parsed = parse_arguments(argv)
     except ParseError:
@@ -133,3 +136,15 @@ def run_native_invocation(
         alias_manager=(alias_manager if alias_manager is not None else runtime.alias_manager),
     )
     return engine.execute_argv(argv).exit_code
+
+
+def _wire_update_callbacks(runtime: Runtime) -> None:
+    context = runtime.builtin_context
+    if context.write_out is None:
+        context.write_out = sys.stdout.write
+    if context.confirm is None:
+
+        def _cli_confirm(prompt: str) -> bool:
+            return confirm_prompt(prompt, write=sys.stdout.write, read_line=input)
+
+        context.confirm = _cli_confirm

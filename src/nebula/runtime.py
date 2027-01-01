@@ -14,6 +14,7 @@ from nebula.configuration.manager import ConfigManager
 from nebula.core.registry import CommandRegistry
 from nebula.execution.executor import ExecutionSettings
 from nebula.plugins.manager import PluginManager, default_plugin_directories
+from nebula.update.service import UpdateService
 
 
 @dataclass(frozen=True)
@@ -45,12 +46,14 @@ def build_runtime(
 
     adapter = create_adapter(timeout=settings.timeout)
     session_control = SessionControl()
+    update_service = UpdateService()
     builtin_context = BuiltinContext(
         registry=registry,
         adapter=adapter,
         timeout=settings.timeout,
         config_manager=config_manager,
         session_control=session_control,
+        update_service=update_service,
     )
     register_builtin_commands(builtin_context)
 

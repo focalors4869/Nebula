@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 from nebula.commands.builtin.common import (
     error_result,
@@ -12,14 +13,25 @@ from nebula.commands.builtin.common import (
     usage_error,
 )
 from nebula.commands.builtin.context import BuiltinContext
-from nebula.commands.builtin.file import _cd_handler
 from nebula.security.risk import RiskLevel
 
 ENVIRONMENT_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def _cd_command_handler(*args: str) -> object:
-    return _cd_handler(*args)
+    if len(args) != 1:
+        return usage_error("cd <path>")
+    target = Path(args[0]).expanduser()
+    if not target.exists():
+        return error_result(f"Path does not exist: {target}")
+    if not target.is_dir():
+        return error_result(f"Not a directory: {target}")
+    try:
+        resolved = target.resolve()
+        os.chdir(resolved)
+    except OSError as exc:
+        return error_result(f"Unable to change directory: {exc}")
+    return f"Changed directory to: {resolved}\n"
 
 
 def _make_environment_handler(usage: str) -> Callable[..., object]:
