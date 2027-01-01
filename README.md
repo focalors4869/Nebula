@@ -52,7 +52,7 @@
   $url = if ($env:NEBULA_URL) {
     $env:NEBULA_URL
   } else {
-    'https://github.com/focalors4869/Nebula/archive/refs/heads/main.tar.gz'
+    'https://github.com/focalors4869/Nebula/archive/refs/tags/v0.2.0.tar.gz'
   }
 
   & $venvPython -m pip install --upgrade --disable-pip-version-check $url
@@ -108,7 +108,7 @@ install_nebula() {
     return 1
   }
 
-  local url="${NEBULA_URL:-https://github.com/focalors4869/Nebula/archive/refs/heads/main.tar.gz}"
+  local url="${NEBULA_URL:-https://github.com/focalors4869/Nebula/archive/refs/tags/v0.2.0.tar.gz}"
   "$venv/bin/python" -m pip install --upgrade --disable-pip-version-check "$url" || {
     echo "Nebula installation failed." >&2
     return 1

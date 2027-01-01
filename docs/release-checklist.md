@@ -134,11 +134,11 @@ A release that is intended to be discoverable and installable by
     automatic-update platform
   - `ruff check .` and `ruff format --check .`
   - checksum/asset content verification
-- Current `dist/nebula-0.1.0-*` and `dist/nebula.exe` artifacts predate the
-  update system and do NOT contain `nebula update`; they must not be reused as
-  update-capable release candidates. A future version containing the update
-  system must be rebuilt from source after separate explicit approval; version
-  numbers and publishing require explicit owner approval.
+- Release artifacts must be rebuilt from the tagged release commit after the
+  version bump and verified against the new version metadata; artifacts from
+  earlier versions such as `0.1.0` must not be reused as update-capable release
+  candidates. Version numbers, tags, and publishing require explicit owner
+  approval.
 - Integrity note: HTTPS + `SHA256SUMS` is required in this phase. It does not
   provide cryptographic publisher authentication; independent signing
   (Sigstore/minisign) is not implemented yet.

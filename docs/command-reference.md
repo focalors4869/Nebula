@@ -13,7 +13,7 @@ Prints the Nebula version and exits with code 0.
 
 ```
 $ nebula --version
-Nebula 0.1.0
+Nebula 0.2.0
 ```
 
 ### `nebula --help` / `nebula -h`

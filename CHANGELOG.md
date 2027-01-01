@@ -2,7 +2,7 @@
 
 All notable changes to Nebula are documented in this file.
 
-## [Unreleased]
+## [0.2.0] - 2027-01-02
 
 ### Native Command Rewrite
 
